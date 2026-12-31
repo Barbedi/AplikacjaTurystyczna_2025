@@ -8,6 +8,7 @@
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "start:nodemon": "nodemon src/index.ts",
     "build": "tsc",
+    "db:seed": "ts-node src/seed.ts",
     "lint": "eslint --ext .ts,.tsx,.js,.jsx ./src --report-unused-disable-directives --max-warnings 0",
     "fix": "eslint --ext .ts,.tsx,.js,.jsx ./src --report-unused-disable-directives --max-warnings 0 --fix",
     "format": "prettier --write ./src"

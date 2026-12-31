@@ -30,6 +30,8 @@ RUN npm install --omit=dev
 
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/data ./data
+COPY migrations ./migrations
+COPY seeds ./seeds
 
 EXPOSE 6868
 
