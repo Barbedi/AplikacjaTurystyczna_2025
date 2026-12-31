@@ -83,12 +83,7 @@ const router = express.Router();
  */
 router.get("/", verifyUser, (req, res, next) => {
   try {
-    console.log("📥 /authenticate hit");
-    console.log("req.user:", req.user);
-
     const userRole = (req.user as { email: string; role: string }).role;
-    console.log("User role:", userRole);
-    console.log("Required role (query):", req.query["requiredRole"]);
     requireRole(userRole, req.query["requiredRole"] as string);
 
     res.status(200).json({ auth: true, user: req.user });
@@ -177,7 +172,6 @@ router.get("/", verifyUser, (req, res, next) => {
  */
 router.post("/refresh", refreshToken, (req, res, next) => {
   try {
-    console.log("📥 /authenticate/refresh hit"); // Log to check if endpoint is reached
     const response = req.response;
 
     if (!response) {
@@ -185,7 +179,6 @@ router.post("/refresh", refreshToken, (req, res, next) => {
       throw new Err("No response provided", 500);
     }
 
-    console.log("Response:", response); // Log the response object
     res.status(200).json(response);
   } catch (error) {
     console.error("Error in refresh token endpoint:", error); // Log any caught errors

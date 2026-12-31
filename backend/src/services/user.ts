@@ -3,6 +3,15 @@ import helper from "../helper";
 import config from "../config";
 import { Err } from "../Types";
 
+const FILTERABLE_COLUMNS = [
+  "id",
+  "email",
+  "name",
+  "level_of_experience",
+  "fitness_level",
+  "created_at",
+];
+
 async function get(
   page = 1,
   limit = config.listPerPage,
@@ -17,12 +26,16 @@ async function get(
   FROM Users u
 `;
   if (filter) {
-    const filterQuery = helper.buildFilterQuery(filter, queryParams.length + 1);
+    const filterQuery = helper.buildFilterQuery(
+      filter,
+      FILTERABLE_COLUMNS,
+      queryParams.length + 1,
+    );
     query += filterQuery.query;
     queryParams.push(...filterQuery.queryParams);
   }
   if (sort) {
-    const sortQuery = helper.buildSortQuery(sort);
+    const sortQuery = helper.buildSortQuery(sort, FILTERABLE_COLUMNS);
     query += sortQuery.query;
   }
   queryParams.push(limit, offset);

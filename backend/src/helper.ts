@@ -46,8 +46,16 @@ function getSQLOperator(operator?: string) {
   }
 }
 
+// Nazwy kolumny nie da się przekazać jako parametr SQL, więc musi być z listy.
+function assertAllowedColumn(column: unknown, allowedColumns: string[]) {
+  if (typeof column !== "string" || !allowedColumns.includes(column)) {
+    throw new Err("Invalid column name", 400);
+  }
+}
+
 function buildFilterQuery(
   filter: string,
+  allowedColumns: string[],
   startingParamIndex = 1,
 ): { query: string; queryParams: unknown[] } {
   try {
@@ -63,6 +71,8 @@ function buildFilterQuery(
 
     for (const cond of parsed) {
       if (!cond.by || cond.value === undefined) continue;
+
+      assertAllowedColumn(cond.by, allowedColumns);
 
       const sqlOp = getSQLOperator(cond.operator);
 
@@ -85,10 +95,15 @@ function buildFilterQuery(
   }
 }
 
-function buildSortQuery(sort: string): { query: string } {
+function buildSortQuery(
+  sort: string,
+  allowedColumns: string[],
+): { query: string } {
   try {
     const parsed = JSON.parse(sort) as { by: string; order?: string };
     if (!parsed.by) return { query: "" };
+
+    assertAllowedColumn(parsed.by, allowedColumns);
 
     const order = parsed.order?.toUpperCase() === "DESC" ? "DESC" : "ASC";
     const query = ` ORDER BY "${parsed.by}" ${order}`;
@@ -99,33 +114,6 @@ function buildSortQuery(sort: string): { query: string } {
   }
 }
 
-function buildQuery(
-  tableName: string,
-  offset: number,
-  limit: number,
-  filter?: string,
-  sort?: string,
-): { query: string; queryParams: unknown[] } {
-  let query = `SELECT * FROM "${tableName}"`;
-  let queryParams: unknown[] = [];
-
-  if (filter) {
-    const filterPart = buildFilterQuery(filter, 1);
-    query += filterPart.query;
-    queryParams = queryParams.concat(filterPart.queryParams);
-  }
-
-  if (sort) {
-    const sortPart = buildSortQuery(sort);
-    query += sortPart.query;
-  }
-
-  query += ` LIMIT $${queryParams.length + 1} OFFSET $${queryParams.length + 2}`;
-  queryParams.push(limit, offset);
-
-  return { query, queryParams };
-}
-
 export default {
   getOffset,
   getPages,
@@ -133,5 +121,4 @@ export default {
   checkObject,
   buildFilterQuery,
   buildSortQuery,
-  buildQuery,
 };
