@@ -11,7 +11,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Backend tests
+        run: docker compose -f docker-compose.test.yml run --build --rm tests
+
+  # Bez zielonych testów nic nie trafia na serwer.
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code

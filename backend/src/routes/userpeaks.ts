@@ -2,8 +2,7 @@ import express from "express";
 import peaksService from "../services/peaks";
 import { requireSelf, verifyUser } from "../middlewares/verifyUser";
 import { assertPhotoNotTaken } from "../services/access";
-import { isSafeFilename } from "../utils/safeFilename";
-import { Err } from "../Types";
+import { parseBody, peakPhotoSchema } from "../validation";
 
 const router = express.Router();
 
@@ -52,14 +51,13 @@ const router = express.Router();
 router.patch("/:userId/:peakId/photo", verifyUser, requireSelf("userId"), async (req, res, next) => {
   try {
     const { userId, peakId } = req.params;
-    const { photoUrl } = req.body;
+    const { photoUrl } = parseBody(peakPhotoSchema, req.body);
 
     if (!userId || !peakId) {
       res.status(400).json({ message: "User ID and Peak ID are required" });
       return;
     }
 
-    if (!isSafeFilename(photoUrl)) throw new Err("Invalid filename", 400);
     await assertPhotoNotTaken(photoUrl, parseInt(userId));
     await peaksService.updateUserPeakPhoto(
       parseInt(userId),

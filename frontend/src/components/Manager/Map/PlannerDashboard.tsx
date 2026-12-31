@@ -213,7 +213,6 @@ const PlannerDashboard: React.FC<PlannerDashboardProps> = ({
         ? Math.round(Number(routeData.duration) * 60)
         : 0,
       photos: editingTrail?.photos || [],
-      public: editingTrail?.public || false,
       points: points.map((p, idx) => ({
         coordinates: p.coordinates,
         name: p.name,

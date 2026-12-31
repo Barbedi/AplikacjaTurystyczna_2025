@@ -14,6 +14,7 @@ import {
   faRankingStar,
   faCircleUser,
   faUsers,
+  faClipboardCheck,
 } from "@fortawesome/free-solid-svg-icons";
 import LogoutIcon from "@mui/icons-material/Logout";
 import PermMediaIcon from "@mui/icons-material/PermMedia";
@@ -266,6 +267,28 @@ const DashboardMenu: React.FC<DashboardMenuProps> = () => {
               {isOpen && "Społeczność"}
             </div>
           </NavLink>
+          {user?.role === "admin" && (
+            <NavLink
+              to="moderation"
+              className={({ isActive }) =>
+                `text-white md:text-sm 2xl:text-lg font-lora py-2 px-4 text-left rounded-2xl transition duration-300 border border-transparent ${
+                  isActive
+                    ? " bg-white/20 backdrop-blur-lg border border-white/20"
+                    : " hover:bg-white/10 hover:backdrop-blur-lg "
+                }`
+              }
+            >
+              <div
+                className={`flex items-center ${!isOpen ? "justify-center" : ""}`}
+              >
+                <FontAwesomeIcon
+                  icon={faClipboardCheck}
+                  className="mr-2 text-lg 2xl:text-xl"
+                />
+                {isOpen && "Zgłoszone trasy"}
+              </div>
+            </NavLink>
+          )}
           <NavLink
             to="my-reviews"
             className={({ isActive }) =>

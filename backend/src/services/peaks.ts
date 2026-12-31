@@ -1,5 +1,7 @@
 import db from "../db";
-import { Err, Peaks } from "../Types";
+import { z } from "zod";
+import { Err } from "../Types";
+import type { peakSchema } from "../validation";
 import helper from "../helper";
 import path from "path";
 import { isSafeFilename } from "../utils/safeFilename";
@@ -9,6 +11,8 @@ const PEAKS_DIR = path.join(
   process.env["FILES_DIR"] || path.join(__dirname, "../files"),
   "peaks",
 );
+
+type PeakInput = z.infer<typeof peakSchema>;
 
 // Pobieranie wszystkich szczytów
 async function getPeaks() {
@@ -20,9 +24,6 @@ async function getPeaks() {
   const result = await db.query(query);
 
   const rows = helper.emptyOrRows(result.rows);
-  if (rows.length === 0) {
-    throw new Err("No peaks found", 404);
-  }
   return {
     data: rows,
     message: "Successfully fetched all peaks",
@@ -56,9 +57,6 @@ LIMIT $2 OFFSET $3
   const result = await db.query(query, [userId, limit, offset]);
   const rows = helper.emptyOrRows(result.rows);
 
-  if (rows.length === 0) {
-    throw new Err("No peaks found for this user", 404);
-  }
   const totalCountQuery = `
     SELECT COUNT(DISTINCT p.id) AS count
     FROM peaks p
@@ -117,11 +115,7 @@ async function getPeakPhotos(peakId: number) {
 }
 
 // Tworzenie nowego szczytu
-async function createPeak(peakInfo: Peaks) {
-  if (!peakInfo || !peakInfo.name || !peakInfo.elevation) {
-    throw new Err("Invalid peak data", 400);
-  }
-
+async function createPeak(peakInfo: PeakInput) {
   const query = `
     INSERT INTO peaks (name, elevation, region, latitude, longitude)
     VALUES ($1, $2, $3, $4, $5)
@@ -151,8 +145,8 @@ async function createPeak(peakInfo: Peaks) {
 async function addPeakUsers(
   peakId: number,
   userId: number,
-  description?: string,
-  photoUrl?: string,
+  description?: string | null,
+  photoUrl?: string | null,
 ) {
   if (!userId) {
     throw new Err("User ID is required", 400);
@@ -199,11 +193,7 @@ async function getPeakById(id: number) {
 }
 
 // Aktualizacja szczytu
-async function updatePeak(id: number, peakInfo: Peaks) {
-  if (!peakInfo || !peakInfo.name || !peakInfo.elevation) {
-    throw new Err("Invalid peak data", 400);
-  }
-
+async function updatePeak(id: number, peakInfo: PeakInput) {
   const query = `
 
     UPDATE peaks

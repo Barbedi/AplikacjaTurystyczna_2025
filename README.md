@@ -64,6 +64,15 @@ Dane startowe (szczyty, schroniska, publiczne trasy) dla nowej, pustej bazy:
 docker compose -f docker-compose.yml -f docker-compose.dev.yml exec backend npm run db:seed
 ```
 
+### Testy
+
+Działają na osobnej, tymczasowej bazie. GitHub uruchamia je przed każdym wdrożeniem.
+
+```bash
+docker compose -f docker-compose.test.yml run --build --rm tests
+docker compose -f docker-compose.test.yml down -v
+```
+
 ## Widoki apliakcji
 _Panel glówny_
 ![Panel_glówny](./images/panel.png)

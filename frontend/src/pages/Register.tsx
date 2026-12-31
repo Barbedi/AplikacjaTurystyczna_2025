@@ -1,3 +1,4 @@
+import { getErrorMessage } from "../utils/getErrorMessage";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCircleArrowLeft,
@@ -100,7 +101,10 @@ const Register = () => {
       }
 
       createToast({
-        message: "Błąd rejestracji - sprawdź konsolę",
+        message: getErrorMessage(
+          error,
+          "Nie udało się utworzyć konta. Spróbuj ponownie później.",
+        ),
         icon: faCircleExclamation,
         type: "danger",
         timeout: 5000,

@@ -28,6 +28,7 @@ import EditCrownPage from "./pages/Manager/EditCrownPage";
 import EditTrailPage from "./pages/Manager/EditTrailPage";
 import RegionPage from "./pages/Region";
 import CommunityList from "./pages/Manager/CommunityList";
+import Moderation from "./pages/Manager/Moderation";
 import PeaksPublic from "./pages/PeaksPublic";
 
 const router = createBrowserRouter([
@@ -92,6 +93,10 @@ function Root() {
           <Route path="edit/:id" element={<EditTrailPage />} />
         </Route>
         <Route path="statistics" element={<Statistics />} />
+        <Route path="moderation">
+          <Route index element={<Moderation />} />
+          <Route path=":id" element={<EditTrailPage />} />
+        </Route>
       </Route>
       <Route path="discover">
         <Route index element={<Discover />} />

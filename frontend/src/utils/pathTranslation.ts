@@ -10,6 +10,7 @@ export const pathTranslation: Record<string, string> = {
   "favorite-routes": "Ulubione trasy",
   "search-trail": "Wyszukaj szlak",
   statistics: "Statystyki",
+  moderation: "Zgłoszone trasy",
   "crown-poland": "Korona Gór Polski",
   "crown-beskid": "Korona Beskidu Sądeckiego",
   "edit-peak": "Edytuj szczyt",

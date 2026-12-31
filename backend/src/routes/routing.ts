@@ -1,173 +1,65 @@
-import { hikingGraph } from "../server";
-import { findRouteThroughPoints } from "../routing-graph/findRouteThroughPoints";
-import { findLoopRoute } from "../routing-graph/findLoopRoute";
 import express from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { findLoopRoute } from "../routing-graph/findLoopRoute";
+import { findRouteThroughPoints } from "../routing-graph/findRouteThroughPoints";
+import { hikingGraph } from "../routing-graph/hikingGraph";
+import { withElevation } from "../services/elevation";
+import { Err } from "../Types";
+import { parseBody, routingSchema } from "../validation";
 
 const router = express.Router();
 
-function chunkArray<T>(arr: T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) {
-    chunks.push(arr.slice(i, i + size));
-  }
-  return chunks;
-}
+// Endpoint jest publiczny i korzysta z płatnego API wysokości.
+const routingLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip ?? ""),
+  message: { message: "Zbyt wiele zapytań, spróbuj za minutę" },
+});
 
-router.post("/local", async (req: any, res: any) => {
-  const { points, routeType } = req.body;
+router.post("/local", routingLimiter, async (req, res) => {
+  const { points, routeType } = parseBody(routingSchema, req.body);
 
-  if (!points || !Array.isArray(points) || points.length < 2) {
-    return res.status(400).json({
-      error: "Musisz podać tablicę punktów: co najmniej start i koniec",
-    });
-  }
-
-  const finalRouteType = routeType || "one-way";
-  let routePoints = [...points];
   let result;
-
-  if (finalRouteType === "loop") {
-    // Użyj specjalnej funkcji dla pętli z wykluczeniem krawędzi
-    result = findLoopRoute(hikingGraph, routePoints);
-  } else if (finalRouteType === "back-and-forth") {
-    // Dodaj odwróconą trasę z pominięciem punktu startowego, aby trasa wracała tą samą drogą
-    const reversed = [...points].slice(0, -1).reverse();
-    routePoints = [...points, ...reversed];
-    result = findRouteThroughPoints(hikingGraph, routePoints);
+  if (routeType === "loop") {
+    result = findLoopRoute(hikingGraph, points);
+  } else if (routeType === "back-and-forth") {
+    result = findRouteThroughPoints(hikingGraph, [
+      ...points,
+      ...points.slice(0, -1).reverse(),
+    ]);
   } else {
-    // Standardowa trasa one-way
-    result = findRouteThroughPoints(hikingGraph, routePoints);
+    result = findRouteThroughPoints(hikingGraph, points);
+  }
+  // Jeden węzeł to za mało na linię: wszystkie punkty trafiły w to samo miejsce.
+  if (!result.found || result.path.length < 2) {
+    throw new Err("Nie znaleziono trasy przez wszystkie punkty", 404);
   }
 
-  try {
-    if (!result.found || !result.path || !Array.isArray(result.path)) {
-      return res.status(404).json({
-        error: "Nie znaleziono trasy przez wszystkie punkty",
-      });
-    }
+  const coordinates = await withElevation(
+    result.path.map((id) => hikingGraph.nodes[id]!),
+  );
+  if (coordinates.length === 0) {
+    throw new Err("Nieprawidłowe dane o wysokości", 502);
+  }
 
-    const nodes = result.path
-      .map((id) => hikingGraph.nodes[id])
-      .filter((node) => !!node);
-
-    if (nodes.length === 0) {
-      return res.status(404).json({
-        error: "No valid nodes found in path",
-      });
-    }
-
-    const apiKey = process.env["API_KEY"];
-    if (!apiKey) {
-      console.error("MapTiler API key is missing!");
-      return res.status(500).json({
-        error: "Missing API configuration",
-      });
-    }
-
-    // Validate coordinates
-    const invalidNodes = nodes.filter(
-      (node) =>
-        !node.lng ||
-        !node.lat ||
-        Math.abs(node.lng) > 180 ||
-        Math.abs(node.lat) > 90 ||
-        isNaN(node.lng) ||
-        isNaN(node.lat),
-    );
-
-    if (invalidNodes.length > 0) {
-      console.error("Invalid coordinates found:", invalidNodes);
-      return res.status(400).json({
-        error: "Invalid coordinates in route",
-      });
-    }
-    const chunks = chunkArray(nodes, 50);
-
-    let elevationResults: number[][] = [];
-
-    for (const chunk of chunks) {
-      const lngLatParam = chunk
-        .map((node) => `${node.lng},${node.lat}`)
-        .join(";");
-      const elevationUrl = `https://api.maptiler.com/elevation/${lngLatParam}.json?key=${apiKey}`;
-
-      const response = await fetch(elevationUrl);
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("MapTiler elevation error:", {
-          status: response.status,
-          statusText: response.statusText,
-          url: elevationUrl.replace(apiKey, "[HIDDEN]"),
-          error: errorText,
-        });
-
-        if (response.status === 401) {
-          return res.status(502).json({ error: "Invalid MapTiler API key" });
-        } else if (response.status === 429) {
-          return res
-            .status(502)
-            .json({ error: "MapTiler API rate limit exceeded" });
-        } else if (response.status === 400) {
-          return res
-            .status(502)
-            .json({ error: "Invalid coordinates format for elevation API" });
-        } else {
-          return res.status(502).json({
-            error: `MapTiler API error: ${response.status} ${response.statusText}`,
-          });
-        }
-      }
-
-      const elevationData = await response.json();
-
-      if (!Array.isArray(elevationData)) {
-        console.error("Unexpected elevation response format:", elevationData);
-        return res.status(502).json({ error: "Invalid elevation data format" });
-      }
-
-      const validPoints = elevationData.filter(
-        (point) =>
-          Array.isArray(point) &&
-          point.length === 3 &&
-          !isNaN(point[0]) &&
-          !isNaN(point[1]) &&
-          !isNaN(point[2]),
-      );
-
-      elevationResults = elevationResults.concat(validPoints);
-    }
-
-    if (elevationResults.length === 0) {
-      console.error("No valid elevation data points received");
-      return res
-        .status(502)
-        .json({ error: "No valid elevation data received" });
-    }
-
-    res.json({
-      type: "FeatureCollection",
-      features: [
-        {
-          type: "Feature",
-          geometry: {
-            type: "LineString",
-            coordinates: elevationResults,
-          },
-          properties: {
-            distance: result.totalDistance,
-            nodes: result.path.length,
-            elevationPoints: elevationResults.length,
-            routeType: finalRouteType,
-          },
+  res.json({
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates },
+        properties: {
+          distance: result.totalDistance,
+          nodes: result.path.length,
+          elevationPoints: coordinates.length,
+          routeType,
         },
-      ],
-    });
-  } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : "Unknown error";
-    console.error("Route processing error:", errorMessage, err);
-    res.status(500).json({ error: `Server error: ${errorMessage}` });
-  }
+      },
+    ],
+  });
 });
 
 export default router;

@@ -4,7 +4,7 @@ import { Err, CommunityTrails } from "../Types";
 async function createCommunityTrail(
   userId: number,
   trailId: number,
-  description: string,
+  description: string | null | undefined,
 ) {
   const query = `
     INSERT INTO shared_trails (user_id, trail_id, description, created_at)
@@ -61,9 +61,6 @@ async function getCommunityTrails() {
     `;
 
   const result = await db.query(query);
-  if (result.rowCount === 0) {
-    throw new Err("Failed to get community trails", 500);
-  }
   return result.rows as CommunityTrails[];
 }
 

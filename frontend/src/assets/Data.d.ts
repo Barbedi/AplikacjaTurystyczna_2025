@@ -48,9 +48,22 @@ export interface Trails {
   points?: TrailPoint[];
   photos?: Photo[];
   duration_minutes: number;
-  public?: boolean;
+  is_public?: boolean;
+  submitted_at?: string | null;
+  rejection_reason?: string | null;
   features?: { id: number; name: string; weight: number }[];
   main_photo?: string;
+}
+
+export interface PendingTrail {
+  id: number;
+  name: string;
+  description: string | null;
+  region: string | null;
+  difficulty: string | null;
+  length_km: number;
+  submitted_at: string;
+  author_name: string | null;
 }
 
 export type NewTrail = Omit<Trails, "id" | "created_at" | "points" | "photos">;

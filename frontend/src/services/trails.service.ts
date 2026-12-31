@@ -1,5 +1,11 @@
 import http from "../http-common";
-import { Trails, NewTrail, TrailsResponse, RoutePoint } from "../assets/Data";
+import {
+  Trails,
+  NewTrail,
+  PendingTrail,
+  TrailsResponse,
+  RoutePoint,
+} from "../assets/Data";
 
 class TrailsService {
   getTrails = () => {
@@ -51,6 +57,33 @@ class TrailsService {
     return http.get<TrailsResponse>(`/trails/region/${region}?page=${page}`, {
       withCredentials: true,
     });
+  };
+
+  submitForPublication = (id: number) => {
+    return http.post(`/trails/${id}/publication`, undefined, {
+      withCredentials: true,
+    });
+  };
+
+  withdrawPublication = (id: number) => {
+    return http.delete(`/trails/${id}/publication`, { withCredentials: true });
+  };
+
+  getPendingTrails = () => {
+    return http.get<{ data: PendingTrail[] }>("/trails/pending", {
+      withCredentials: true,
+    });
+  };
+
+  /** Bez powodu zatwierdza trasę, z powodem ją odrzuca. */
+  decidePublication = (id: number, rejectionReason?: string) => {
+    return http.patch(
+      `/trails/${id}/publication`,
+      rejectionReason
+        ? { decision: "reject", reason: rejectionReason }
+        : { decision: "approve" },
+      { withCredentials: true },
+    );
   };
 
   deleteTrail = (id: number) => {

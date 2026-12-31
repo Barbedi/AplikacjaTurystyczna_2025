@@ -87,13 +87,7 @@ class RouteRecordingService {
       throw new Err("Route not found or permission denied", 403);
     }
 
-    // Delete points first
-    await db.query(
-      `DELETE FROM route_points WHERE route_id = $1`,
-      [routeId]
-    );
-
-    // Delete main route
+    // Punkty usuwa klucz obcy.
     await db.query(
       `DELETE FROM routes WHERE id = $1`,
       [routeId]

@@ -1,50 +1,27 @@
-import { findNearestNode } from "../routing-graph/findNearestNode";
-import { dijkstra } from "../routing-graph/dijkstra";
+import { findNearestNode } from "./findNearestNode";
 import { Graph } from "./graph";
+import { shortestPath } from "./shortestPath";
 
-interface Point {
+export interface Point {
   lat: number;
   lng: number;
 }
 
-function findRouteThroughPoints(graph: Graph, points: Point[]) {
+export const NOT_FOUND = { found: false, path: [], totalDistance: Infinity };
+
+export function findRouteThroughPoints(graph: Graph, points: Point[]) {
   if (points.length < 2) throw new Error("Co najmniej 2 punkty wymagane");
 
-  let fullPath: string[] = [];
+  const nodeIds = points.map(({ lat, lng }) => findNearestNode(lat, lng, graph));
+  const path = [nodeIds[0]!];
   let totalDistance = 0;
 
-  for (let i = 0; i < points.length - 1; i++) {
-    // Sprawdź czy punkty są zdefiniowane
-    const startPoint = points[i];
-    const endPoint = points[i + 1];
-
-    if (!startPoint || !endPoint) {
-      return { found: false, path: [], totalDistance: Infinity };
-    }
-
-    // Znajdź najbliższe węzły do punktów
-    const startId = findNearestNode(startPoint.lat, startPoint.lng, graph);
-    const endId = findNearestNode(endPoint.lat, endPoint.lng, graph);
-
-    if (startId === undefined || endId === undefined) {
-      return { found: false, path: [], totalDistance: Infinity };
-    }
-
-    const result = dijkstra(graph, startId, endId);
-    if (!result.found) {
-      return { found: false, path: [], totalDistance: Infinity };
-    }
-
-    if (i === 0) {
-      fullPath = result.path;
-    } else {
-      fullPath = fullPath.concat(result.path.slice(1));
-    }
-
-    totalDistance += result.totalDistance;
+  for (let i = 1; i < nodeIds.length; i++) {
+    const leg = shortestPath(graph, nodeIds[i - 1]!, nodeIds[i]!);
+    if (!leg.found) return NOT_FOUND;
+    path.push(...leg.path.slice(1));
+    totalDistance += leg.totalDistance;
   }
 
-  return { found: true, path: fullPath, totalDistance };
+  return { found: true, path, totalDistance };
 }
-
-export { findRouteThroughPoints };

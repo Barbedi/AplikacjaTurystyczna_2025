@@ -1,0 +1,30 @@
+# Testy backendu na osobnej, tymczasowej bazie:
+#   docker compose -f docker-compose.test.yml run --build --rm tests
+#   docker compose -f docker-compose.test.yml down -v
+name: hikeup-tests
+
+services:
+  postgres:
+    image: postgis/postgis:15-3.4
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: hikeup_test
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  tests:
+    build:
+      context: ./backend
+      target: build
+    environment:
+      DB_HOST: postgres
+      DB_USER: test
+      DB_PASS: test
+      DB_NAME: hikeup_test
+      SECRET_TOKEN: test-access-secret
+      REFRESH_SECRET_TOKEN: test-refresh-secret
+      API_KEY: test-key
+    depends_on:
+      - postgres
+    command: npm test

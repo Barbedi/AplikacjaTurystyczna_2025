@@ -1,3 +1,4 @@
+import { parseBody, positiveInt, reviewSchema } from "../validation";
 import express from "express";
 import reviewService from "../services/review";
 import {
@@ -23,8 +24,8 @@ router.get("/", verifyUser, requireAdmin, async (_, res, next) => {
 router.get("/:userId", verifyUser, requireSelf("userId"), async (req, res, next) => {
   const userId = parseInt(req.params.userId, 10);
   const { page, limit } = req.query;
-  const parsedPage = page ? parseInt(page as string) : undefined;
-  const parsedLimit = limit ? parseInt(limit as string) : undefined;
+  const parsedPage = positiveInt(page, undefined);
+  const parsedLimit = positiveInt(limit, undefined, 200);
 
   try {
     const reviews = await reviewService.getReviewByUserId(
@@ -52,7 +53,10 @@ router.get("/trail/:trailId", optionalUser, async (req, res, next) => {
 
 router.post("/", verifyUser, async (req, res, next) => {
   try {
-    const reviewData = { ...req.body, user_id: currentUser(req).id };
+    const reviewData = {
+      ...parseBody(reviewSchema, req.body),
+      user_id: currentUser(req).id,
+    };
     if (reviewData.trail_id) {
       await assertCanViewTrail(reviewData.trail_id, currentUser(req));
     }

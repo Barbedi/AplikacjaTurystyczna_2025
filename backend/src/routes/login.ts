@@ -3,6 +3,7 @@ const router = express.Router();
 import loginService from "../services/login";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { startSession } from "../middlewares/session";
+import { loginSchema, parseBody } from "../validation";
 
 // Liczą się tylko nieudane próby, osobno dla każdego adresu e-mail.
 const loginLimiter = rateLimit({
@@ -54,9 +55,8 @@ const loginLimiter = rateLimit({
  */
 
 router.post("/", loginLimiter, async function (req, res, next) {
-  const { email, password } = req.body;
-
   try {
+    const { email, password } = parseBody(loginSchema, req.body);
     const {
       id: userId,
       email: userEmail,

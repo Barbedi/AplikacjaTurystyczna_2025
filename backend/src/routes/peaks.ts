@@ -1,9 +1,15 @@
+import {
+  conqueredPeakSchema,
+  parseBody,
+  peakSchema,
+  positiveInt,
+  verifyPhotoSchema,
+} from "../validation";
 import express from "express";
 import peaksService from "../services/peaks";
 import { Err } from "../Types";
 import { verifyPeakPhoto } from "../utils/verifyPeakPhoto";
 import path from "path";
-import { isSafeFilename } from "../utils/safeFilename";
 import {
   currentUser,
   requireAdmin,
@@ -74,8 +80,8 @@ router.get("/", async (_req, res, next) => {
 router.get("/crown-poland", async (req, res, next) => {
   try {
     const { page, limit, all } = req.query;
-    const parsedPage = page ? parseInt(page as string) : 1;
-    const parsedLimit = limit ? parseInt(limit as string) : 6;
+    const parsedPage = positiveInt(page, 1);
+    const parsedLimit = positiveInt(limit, 6, 200);
     const allFlag = all === "true"; // ✅ jawne przekształcenie
 
     const result = await peaksService.getPeaksByCollectionId(
@@ -119,8 +125,8 @@ router.get("/crown-poland", async (req, res, next) => {
 router.get("/crown-beskid", async (req, res, next) => {
   try {
     const { page, limit,all } = req.query;
-    const parsedPage = page ? parseInt(page as string) : undefined;
-    const parsedLimit = limit ? parseInt(limit as string) : undefined;
+    const parsedPage = positiveInt(page, undefined);
+    const parsedLimit = positiveInt(limit, undefined, 200);
     const allFlag = all === "true"; // ✅ jawne przekształcenie
 
     const result = await peaksService.getPeaksByCollectionId(
@@ -226,7 +232,7 @@ router.get("/search", async (req, res, next) => {
  */
 router.post("/", verifyUser, async (req, res, next) => {
   try {
-    const peakInfo = req.body;
+    const peakInfo = parseBody(peakSchema, req.body);
     const result = await peaksService.createPeak(peakInfo);
     res.status(201).json(result);
   } catch (error) {
@@ -283,13 +289,13 @@ router.post("/", verifyUser, async (req, res, next) => {
 router.post("/:id/users", verifyUser, async (req, res, next) => {
   try {
     const peakId = parseInt(req.params.id);
-    const { description, photo_url } = req.body;
+    const { description, photo_url } = parseBody(
+      conqueredPeakSchema,
+      req.body,
+    );
     const userId = currentUser(req).id;
 
-    if (photo_url) {
-      if (!isSafeFilename(photo_url)) throw new Err("Invalid filename", 400);
-      await assertPhotoNotTaken(photo_url, userId);
-    }
+    if (photo_url) await assertPhotoNotTaken(photo_url, userId);
 
     const result = await peaksService.addPeakUsers(
       peakId,
@@ -339,8 +345,8 @@ router.post("/:id/users", verifyUser, async (req, res, next) => {
 router.get("/users/:userId", verifyUser, requireSelf("userId"), async (req, res, next) => {
   try {
     const { page, limit } = req.query;
-    const parsedPage = page ? parseInt(page as string) : undefined;
-    const parsedLimit = limit ? parseInt(limit as string) : undefined;
+    const parsedPage = positiveInt(page, undefined);
+    const parsedLimit = positiveInt(limit, undefined, 200);
     const userId = parseInt(req.params.userId);
     if (isNaN(userId)) {
       throw new Err("Invalid User ID", 400);
@@ -574,7 +580,7 @@ router.patch("/:id", verifyUser, requireAdmin, async (req, res, next) => {
       throw new Err("Invalid ID", 400);
     }
 
-    const peakInfo = req.body;
+    const peakInfo = parseBody(peakSchema, req.body);
     const result = await peaksService.updatePeak(parsedId, peakInfo);
     res.status(200).json(result);
   } catch (error) {
@@ -670,19 +676,7 @@ router.patch("/:id", verifyUser, requireAdmin, async (req, res, next) => {
  */
 router.post("/verify-photo", verifyUser, async (req, res, next) => {
   try {
-    const { filename, peak_id } = req.body;
-
-    if (!filename || !peak_id) {
-      res.status(400).json({ 
-        message: "Missing required parameters: filename and peak_id" 
-      });
-      return;
-    }
-
-    if (!isSafeFilename(filename)) {
-      throw new Err("Invalid filename", 400);
-    }
-
+    const { filename, peak_id } = parseBody(verifyPhotoSchema, req.body);
     await assertPhotoNotTaken(filename, currentUser(req).id);
 
     // Pobierz dane szczytu

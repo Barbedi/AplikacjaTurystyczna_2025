@@ -1,103 +1,39 @@
-import { findNearestNode } from "../routing-graph/findNearestNode";
-import { dijkstra, EdgeToExclude } from "../routing-graph/dijkstra";
+import { findNearestNode } from "./findNearestNode";
+import { NOT_FOUND, Point } from "./findRouteThroughPoints";
 import { Graph } from "./graph";
+import { edgeKey, shortestPath } from "./shortestPath";
 
-interface Point {
-  lat: number;
-  lng: number;
-}
-
-function findLoopRoute(graph: Graph, points: Point[]) {
+/** Pętla: każdy odcinek omija szlaki, którymi trasa już prowadziła. */
+export function findLoopRoute(graph: Graph, points: Point[]) {
   if (points.length < 2) throw new Error("Co najmniej 2 punkty wymagane");
 
-  let fullPath: string[] = [];
+  const nodeIds = points.map(({ lat, lng }) => findNearestNode(lat, lng, graph));
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  const isClosed =
+    Math.abs(last.lat - first.lat) < 0.0001 &&
+    Math.abs(last.lng - first.lng) < 0.0001;
+  if (!isClosed) nodeIds.push(nodeIds[0]!);
+
+  const usedEdges = new Set<string>();
+  const path = [nodeIds[0]!];
   let totalDistance = 0;
-  let usedEdges: EdgeToExclude[] = [];
 
-  // Pierwsza część trasy - od punktu do punktu normalnie
-  for (let i = 0; i < points.length - 1; i++) {
-    const startPoint = points[i];
-    const endPoint = points[i + 1];
+  for (let i = 1; i < nodeIds.length; i++) {
+    const from = nodeIds[i - 1]!;
+    const to = nodeIds[i]!;
+    let leg = shortestPath(graph, from, to, usedEdges);
+    // Gdy innej drogi nie ma, trasa wraca tym samym szlakiem.
+    if (!leg.found) leg = shortestPath(graph, from, to);
+    if (!leg.found) return NOT_FOUND;
 
-    if (!startPoint || !endPoint) {
-      return { found: false, path: [], totalDistance: Infinity };
+    for (let j = 1; j < leg.path.length; j++) {
+      usedEdges.add(edgeKey(leg.path[j - 1]!, leg.path[j]!));
+      usedEdges.add(edgeKey(leg.path[j]!, leg.path[j - 1]!));
     }
-
-    const startId = findNearestNode(startPoint.lat, startPoint.lng, graph);
-    const endId = findNearestNode(endPoint.lat, endPoint.lng, graph);
-
-    if (startId === undefined || endId === undefined) {
-      return { found: false, path: [], totalDistance: Infinity };
-    }
-
-    const result = dijkstra(graph, startId, endId, usedEdges);
-    if (!result.found) {
-      return { found: false, path: [], totalDistance: Infinity };
-    }
-
-    // Dodaj użyte krawędzie do listy wykluczeń (w obu kierunkach)
-    for (let j = 0; j < result.path.length - 1; j++) {
-      const from = result.path[j];
-      const to = result.path[j + 1];
-      if (from && to) {
-        usedEdges.push({ from, to });
-        usedEdges.push({ from: to, to: from }); // Dwukierunkowe wykluczenie
-      }
-    }
-
-    if (i === 0) {
-      fullPath = result.path;
-    } else {
-      fullPath = fullPath.concat(result.path.slice(1));
-    }
-
-    totalDistance += result.totalDistance;
+    path.push(...leg.path.slice(1));
+    totalDistance += leg.totalDistance;
   }
 
-  // Jeśli to pętla, znajdź drogę powrotną z wykluczeniem użytych krawędzi
-  if (points.length >= 2) {
-    const lastPoint = points[points.length - 1];
-    const firstPoint = points[0];
-
-    if (!lastPoint || !firstPoint) {
-      return { found: false, path: [], totalDistance: Infinity };
-    }
-
-    // Sprawdź czy ostatni punkt nie jest już tym samym co pierwszy
-    const isSamePoint =
-      Math.abs(lastPoint.lat - firstPoint.lat) < 0.0001 &&
-      Math.abs(lastPoint.lng - firstPoint.lng) < 0.0001;
-
-    if (!isSamePoint) {
-      const lastId = findNearestNode(lastPoint.lat, lastPoint.lng, graph);
-      const firstId = findNearestNode(firstPoint.lat, firstPoint.lng, graph);
-
-      if (lastId !== undefined && firstId !== undefined) {
-        // Znajdź drogę powrotną z wykluczeniem użytych krawędzi
-        const returnResult = dijkstra(graph, lastId, firstId, usedEdges);
-
-        if (returnResult.found) {
-          // Dodaj drogę powrotną (bez pierwszego węzła żeby uniknąć duplikacji)
-          fullPath = fullPath.concat(returnResult.path.slice(1));
-          totalDistance += returnResult.totalDistance;
-        } else {
-          // Jeśli nie można znaleźć alternatywnej drogi, użyj standardowej
-          console.log(
-            "Nie znaleziono alternatywnej drogi powrotnej, używam standardowej",
-          );
-          const fallbackResult = dijkstra(graph, lastId, firstId);
-          if (fallbackResult.found) {
-            fullPath = fullPath.concat(fallbackResult.path.slice(1));
-            totalDistance += fallbackResult.totalDistance;
-          } else {
-            return { found: false, path: [], totalDistance: Infinity };
-          }
-        }
-      }
-    }
-  }
-
-  return { found: true, path: fullPath, totalDistance };
+  return { found: true, path, totalDistance };
 }
-
-export { findLoopRoute };

@@ -1,7 +1,10 @@
 import db from "../db";
 import { Err, Trails } from "../Types";
 import helper from "../helper";
-import TrailPointsService from "./trailsPoint";
+import { PoolClient } from "pg";
+import { z } from "zod";
+import type { createTrailSchema, updateTrailSchema } from "../validation";
+import TrailPointsService, { TrailPointInput } from "./trailsPoint";
 
 class TrailsService {
   // Pobierz wszystkie trasy
@@ -195,100 +198,96 @@ class TrailsService {
     };
   }
 
-  // Utwórz nową trasę
-  async createTrail(trail: Omit<Trails, "id" | "created_at">): Promise<Trails> {
-    const {
-      name,
-      description,
-      difficulty,
-      length_km,
-      elevation_gain,
-      region,
-      route_type,
-      geometry,
-      created_by,
-      duration_minutes,
-    } = trail;
-
-    const result = await db.query(
-      `INSERT INTO trails 
-       (name, description, difficulty, length_km, elevation_gain, region, route_type, geometry, created_by, duration_minutes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,ST_GeomFromGeoJSON($8),$9,$10)
-       RETURNING *`,
-      [
-        name,
-        description,
-        difficulty,
-        length_km,
-        elevation_gain,
-        region,
-        route_type,
-        JSON.stringify(geometry),
-        created_by,
-        duration_minutes,
-      ],
-    );
-
-    return result.rows[0];
+  // Utwórz nową trasę razem z punktami
+  async createTrail(
+    trail: z.infer<typeof createTrailSchema> & { created_by: number },
+    points: TrailPointInput[],
+  ): Promise<Trails> {
+    return db.transaction(async (tx) => {
+      const result = await tx.query(
+        `INSERT INTO trails
+         (name, description, difficulty, length_km, elevation_gain, region, route_type, geometry, created_by, duration_minutes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,ST_GeomFromGeoJSON($8),$9,$10)
+         RETURNING *`,
+        [
+          trail.name,
+          trail.description,
+          trail.difficulty,
+          trail.length_km,
+          trail.elevation_gain,
+          trail.region,
+          trail.route_type,
+          JSON.stringify(trail.geometry),
+          trail.created_by,
+          trail.duration_minutes,
+        ],
+      );
+      await TrailPointsService.replacePoints(tx, result.rows[0].id, points);
+      return result.rows[0];
+    });
   }
 
+  /**
+   * `needsReview`: po zmianie przez autora publiczna trasa wraca do
+   * zatwierdzenia, żeby nie dało się podmienić sprawdzonej treści.
+   */
   async updateTrail(
     id: number,
-    trail: Partial<Omit<Trails, "id" | "created_at">>,
+    trail: z.infer<typeof updateTrailSchema>,
+    points: TrailPointInput[] | undefined,
+    needsReview: boolean,
   ): Promise<Trails | null> {
-    const {
-      name,
-      description,
-      difficulty,
-      length_km,
-      elevation_gain,
-      region,
-      route_type,
-      geometry,
-      created_by,
-      duration_minutes,
-    } = trail;
+    return db.transaction(async (tx) => {
+      const result = await tx.query(
+        `UPDATE trails SET
+           name = COALESCE($2, name),
+           description = COALESCE($3, description),
+           difficulty = COALESCE($4, difficulty),
+           length_km = COALESCE($5, length_km),
+           elevation_gain = COALESCE($6, elevation_gain),
+           region = COALESCE($7, region),
+           route_type = COALESCE($8, route_type),
+           geometry = COALESCE(ST_GeomFromGeoJSON($9), geometry),
+           duration_minutes = COALESCE($10, duration_minutes)
+         WHERE id = $1
+         RETURNING id`,
+        [
+          id,
+          trail.name,
+          trail.description,
+          trail.difficulty,
+          trail.length_km,
+          trail.elevation_gain,
+          trail.region,
+          trail.route_type,
+          trail.geometry ? JSON.stringify(trail.geometry) : null,
+          trail.duration_minutes,
+        ],
+      );
+      if (result.rowCount === 0) return null;
 
-    const result = await db.query(
-      `UPDATE trails SET
-         name = COALESCE($2, name),
-         description = COALESCE($3, description),
-         difficulty = COALESCE($4, difficulty),
-         length_km = COALESCE($5, length_km),
-         elevation_gain = COALESCE($6, elevation_gain),
-         region = COALESCE($7, region),
-         route_type = COALESCE($8, route_type),
-         geometry = COALESCE(ST_GeomFromGeoJSON($9), geometry),
-         created_by = COALESCE($10, created_by),
-         duration_minutes = COALESCE($11, duration_minutes)
-       WHERE id = $1
-       RETURNING *, ST_AsGeoJSON(geometry) as geometry`,
-      [
-        id,
-        name,
-        description,
-        difficulty,
-        length_km,
-        elevation_gain,
-        region,
-        route_type,
-        geometry ? JSON.stringify(geometry) : null,
-        created_by,
-        duration_minutes,
-      ],
-    );
+      if (points) await TrailPointsService.replacePoints(tx, id, points);
+      if (needsReview) await this.sendBackToReview(tx, id);
 
-    if (result.rows[0]) {
-      const row = result.rows[0];
-      const points = await TrailPointsService.getPointsByTrailId(id);
-
+      const updated = await tx.query(
+        "SELECT *, ST_AsGeoJSON(geometry) as geometry FROM trails WHERE id = $1",
+        [id],
+      );
+      const row = updated.rows[0];
       return {
         ...row,
         geometry: row.geometry ? JSON.parse(row.geometry) : null,
-        points: points || [],
+        points: await TrailPointsService.getPointsByTrailId(id, tx),
       };
-    }
-    return null;
+    });
+  }
+
+  private async sendBackToReview(tx: PoolClient, id: number) {
+    await tx.query(
+      `UPDATE trails SET is_public = false, submitted_at = now()
+       WHERE id = $1 AND is_public`,
+      [id],
+    );
   }
 
   // Usuń trasę
@@ -314,25 +313,37 @@ class TrailsService {
     throw new Err("Photo not found", 404);
   }
 }
-  async updateTrailPhotos(trailId: number, photos: { image_name: string; created_at: string }[]) {
-  const existing = await db.query("SELECT COUNT(*) FROM photos WHERE trail_id = $1", [trailId]);
-  const count = Number(existing.rows[0].count);
 
-  if (count >= 3) {
-    throw new Err("Maximum 3 photos allowed", 400);
+  async updateTrailPhotos(
+    trailId: number,
+    photos: { image_name: string; created_at: Date }[],
+    needsReview: boolean,
+  ) {
+    return db.transaction(async (tx) => {
+      // Blokada trasy, żeby dwa zapisy naraz nie przekroczyły limitu.
+      await tx.query("SELECT 1 FROM trails WHERE id = $1 FOR UPDATE", [
+        trailId,
+      ]);
+      const existing = await tx.query(
+        "SELECT COUNT(*) FROM photos WHERE trail_id = $1",
+        [trailId],
+      );
+      if (Number(existing.rows[0].count) + photos.length > 3) {
+        throw new Err("Maximum 3 photos allowed", 400);
+      }
+
+      const saved = [];
+      for (const photo of photos) {
+        const result = await tx.query(
+          "INSERT INTO photos (trail_id, image_name, created_at) VALUES ($1, $2, $3) RETURNING *",
+          [trailId, photo.image_name, photo.created_at],
+        );
+        saved.push(result.rows[0]);
+      }
+      if (needsReview) await this.sendBackToReview(tx, trailId);
+      return saved;
+    });
   }
-
-  // Wstaw normalnie
-  const insertPromises = photos.map(async (photo) => {
-    const result = await db.query(
-      "INSERT INTO photos (trail_id, image_name, created_at) VALUES ($1, $2, $3) RETURNING *",
-      [trailId, photo.image_name, photo.created_at],
-    );
-    return result.rows[0];
-  });
-
-  return await Promise.all(insertPromises);
-}
 
   // Get photos for a trail
   async getTrailPhotos(trailId: number) {

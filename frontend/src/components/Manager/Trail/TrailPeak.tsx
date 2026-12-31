@@ -12,11 +12,29 @@ import {
   faTrash,
   faXmark,
   faRoute,
+  faGlobe,
+  faLock,
+  faCircleCheck,
+  faCircleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
 import Modal from "../../Modal";
+import ToastModalContext from "../../../store/toast-modal-context";
+import { getErrorMessage } from "../../../utils/getErrorMessage";
 import { formatDate2 } from "../../../utils/format";
 
+const getPublicationStatus = (trail: Trails) => {
+  if (trail.is_public) return "Publiczna";
+  if (trail.submitted_at) return "Czeka na zatwierdzenie";
+  if (trail.rejection_reason) return `Odrzucona: ${trail.rejection_reason}`;
+  return "Prywatna";
+};
+
 const TrailPeak = () => {
+  const { createToast } = useContext(ToastModalContext);
+  const [publicationTrail, setPublicationTrail] = useState<Trails | null>(null);
+  const isVisibleOrPending = !!(
+    publicationTrail?.is_public || publicationTrail?.submitted_at
+  );
   const { user } = useContext(AuthContext);
   const navigate = useNavigate();
   const [isOpenModal, setIsOpenModal] = useState(false);
@@ -89,6 +107,43 @@ const TrailPeak = () => {
     }
   };
 
+  const changePublication = async (trail: Trails) => {
+    setPublicationTrail(null);
+    const withdraw = trail.is_public || !!trail.submitted_at;
+    try {
+      await (withdraw
+        ? trailsService.withdrawPublication(trail.id)
+        : trailsService.submitForPublication(trail.id));
+      setTrails((prev) =>
+        prev.map((item) =>
+          item.id === trail.id
+            ? {
+                ...item,
+                is_public: false,
+                submitted_at: withdraw ? null : new Date().toISOString(),
+                rejection_reason: null,
+              }
+            : item,
+        ),
+      );
+      createToast({
+        message: withdraw
+          ? "Trasa jest teraz prywatna"
+          : "Trasa czeka na zatwierdzenie",
+        icon: faCircleCheck,
+        type: "primary",
+        timeout: 5000,
+      });
+    } catch (error) {
+      createToast({
+        message: getErrorMessage(error, "Nie udało się zmienić widoczności"),
+        icon: faCircleExclamation,
+        type: "danger",
+        timeout: 5000,
+      });
+    }
+  };
+
   return (
     <div className="flex flex-col w-full mt-5 mx-auto space-y-3">
       {isLoading ? (
@@ -132,6 +187,9 @@ const TrailPeak = () => {
                     <p className="text-sm text-gray-300 mt-1">
                       Szlak turystyczny z dnia {formatDate2(trail.created_at)}
                     </p>
+                    <p className="text-sm text-blue-200 mt-1">
+                      {getPublicationStatus(trail)}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-6">
@@ -162,6 +220,22 @@ const TrailPeak = () => {
                     <FontAwesomeIcon
                       icon={faChevronRight}
                       className="text-sm"
+                    />
+                  </button>
+                  <button
+                    onClick={() => setPublicationTrail(trail)}
+                    className="cursor-pointer px-3 py-2 rounded-xl transition-all duration-200 bg-white/20 border border-white/30 text-white hover:bg-white/30 hover:border-white/40"
+                    title={
+                      trail.is_public || trail.submitted_at
+                        ? "Ustaw jako prywatną"
+                        : "Opublikuj trasę"
+                    }
+                  >
+                    <FontAwesomeIcon
+                      icon={
+                        trail.is_public || trail.submitted_at ? faLock : faGlobe
+                      }
+                      className="text-lg"
                     />
                   </button>
                   <button
@@ -202,6 +276,35 @@ const TrailPeak = () => {
           />
         </div>
       )}
+      <Modal
+        isOpen={publicationTrail !== null}
+        onClose={() => setPublicationTrail(null)}
+      >
+        <h2 className="text-white text-2xl font-semibold mb-4 text-center">
+          {isVisibleOrPending ? "Ustawić jako prywatną?" : "Opublikować trasę?"}
+        </h2>
+        <p className="text-white/70 text-center">
+          {isVisibleOrPending
+            ? "Trasa zniknie z publicznej listy, a jej zgłoszenie zostanie wycofane."
+            : "Po zatwierdzeniu przez administratora trasę zobaczą wszyscy. Każda późniejsza zmiana trasy wymaga ponownego zatwierdzenia."}
+        </p>
+        <div className="flex flex-row w-full gap-3 mt-6">
+          <button
+            onClick={() => setPublicationTrail(null)}
+            className="w-full px-4 py-1 rounded-lg bg-white/10 text-white hover:bg-white/20 transition-all cursor-pointer"
+          >
+            Anuluj
+          </button>
+          <button
+            onClick={() =>
+              publicationTrail && changePublication(publicationTrail)
+            }
+            className="w-full px-4 py-1 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-all cursor-pointer"
+          >
+            {isVisibleOrPending ? "Ustaw jako prywatną" : "Zgłoś trasę"}
+          </button>
+        </div>
+      </Modal>
       <Modal isOpen={isOpenModal} onClose={() => setIsOpenModal(false)}>
         <h2 className="text-white text-2xl font-semibold mb-4 text-center">
           Czy chcesz usunąć trasę?
