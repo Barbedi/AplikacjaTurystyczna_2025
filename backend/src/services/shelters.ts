@@ -1,6 +1,5 @@
 import db from "../db";
 import helper from "../helper";
-import { Err } from "../Types";
 
 async function getALLShelter() {
   const query = `
@@ -12,9 +11,6 @@ async function getALLShelter() {
   const result = await db.query(query);
   const data = helper.emptyOrRows(result.rows);
 
-  if (data.length === 0) {
-    throw new Err("No shelters found", 404);
-  }
 
   return {
     data,

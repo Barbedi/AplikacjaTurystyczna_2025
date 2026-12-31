@@ -1,177 +1,89 @@
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faEnvelope,
-  faLock,
-  faChevronRight,
-  faCircleArrowLeft,
-  faTriangleExclamation,
-  faCircleExclamation,
-  faCircleCheck,
-} from "@fortawesome/free-solid-svg-icons";
-import React, { useContext, useState } from "react";
-import logowanieService from "../services/logowanie.service";
-import { useNavigate } from "react-router-dom";
-import ToastModalContext from "../store/toast-modal-context";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import AuthLayout from "@/components/AuthLayout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import useAction from "@/hooks/useAction";
+import { refreshSession } from "@/hooks/useAuth";
+import logowanieService from "@/services/logowanie.service";
+
+const errors: Record<number, string> = {
+  401: "Nieprawidłowy e-mail lub hasło",
+  429: "Zbyt wiele prób logowania. Spróbuj ponownie za 15 minut",
+};
 
 const Login = () => {
-  const navigate = useNavigate();
+  const { state } = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const { createToast } =useContext(ToastModalContext);
-
-  const emailInputHandler = (ev: React.ChangeEvent<HTMLInputElement>) => {
-    setEmail(ev.target.value);
-  };
-
-  const passwordInputHandler = (ev: React.ChangeEvent<HTMLInputElement>) => {
-    setPassword(ev.target.value);
-  };
-
-  const resetForm = () => {
-    setEmail("");
-    setPassword("");
-  };
-
-  const submitHandler = async (ev: React.FormEvent<HTMLFormElement>) => {
-    ev.preventDefault();
-    try {
-      if (!email.trim() || !password.trim()) {
-        createToast({
-          message: "Wszystkie pola muszą być wypełnione",
-          icon: faTriangleExclamation,
-          type: "warning",
-          timeout: 5000,
-        });
-        return;
-      }
-      const response = await logowanieService.create({ email, password });
-
-      if (response.status === 200) {
-        navigate("/");
-        createToast({
-          message: "Zalogowano pomyślnie",
-          icon: faCircleCheck,
-          type: "primary",
-          timeout: 5000,
-        });
-        resetForm();
-      }
-    } catch (error: unknown) {
-      console.error("Błąd podczas logowania:", error);
-
-      if (error && typeof error === "object" && "response" in error) {
-        const axiosError = error as { response?: { status?: number } };
-
-        if (axiosError.response?.status === 401) {
-          createToast({
-            message: "Nieprawidłowy e-mail lub hasło",
-            icon: faTriangleExclamation,
-            type: "warning",
-            timeout: 5000,
-          });
-          return;
-        } else if (axiosError.response?.status === 429) {
-          createToast({
-            message: "Zbyt wiele prób logowania. Spróbuj ponownie za 15 minut",
-            icon: faTriangleExclamation,
-            type: "warning",
-            timeout: 5000,
-          });
-          return;
-        }
-      }
-
-      createToast({
-        message: "Wystąpił błąd podczas logowania - spróbuj ponownie później",
-        icon: faCircleExclamation,
-        type: "danger",
-        timeout: 5000,
-      });
-    }
-  };
+  const login = useAction(
+    async () => {
+      await logowanieService.create({ email, password });
+      // GuestRoute przenosi zalogowanego na właściwą stronę.
+      if (!(await refreshSession())) throw new Error("Brak sesji");
+    },
+    {
+      success: "Zalogowano pomyślnie",
+      error: (status) =>
+        errors[status ?? 0] ?? "Nie udało się zalogować. Spróbuj później.",
+    },
+  );
 
   return (
-    <div className="relative w-full h-screen bg-[url('/assets/img/IMG_4048.webp')] bg-cover bg-center overflow-hidden">
-      <a
-        href="/"
-        className="absolute top-5 left-5 text-white text-2xl flex items-center hover:underline z-20"
+    <AuthLayout
+      title="Zaloguj się"
+      text="Wejdź na swój profil, śledź postępy i planuj kolejne wyprawy."
+    >
+      <form
+        className="space-y-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          login.mutate();
+        }}
       >
-        <FontAwesomeIcon icon={faCircleArrowLeft} className="mr-2" />
-      </a>
-
-      <div className="flex h-full z-10">
-        <div className="hidden sm:flex flex-1 items-end px-6 sm:px-12 pb-[16vh] text-white">
-          <div className="max-w-2xl break-words leading-relaxed">
-            <h2 className="text-3xl sm:text-5xl font-lora mb-4">
-              Witaj w serwisie
-            </h2>
-            <p className="text-xl sm:text-2xl">
-              Wejdź na swój profil, śledź postępy, planuj kolejne wyprawy.
-            </p>
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor="email">E-mail</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
         </div>
-        <div className="w-full sm:flex-1 h-full flex items-center justify-center bg-white/20 backdrop-blur-sm p-8">
-          <div className="rounded-lg p-8 max-w-xl w-full text-center">
-            <h1 className="text-4xl sm:text-6xl font-lora mb-8 text-white text-left">
-              Zaloguj się
-            </h1>
-
-            <form onSubmit={submitHandler} className="flex flex-col space-y-6">
-              <div className="relative border-b-2 border-white">
-                <input
-                  type="email"
-                  id="email"
-                  value={email}
-                  onInput={emailInputHandler}
-                  minLength={3}
-                  required
-                  placeholder="E-mail"
-                  className="w-full py-4 pr-10 pl-4 border-none bg-transparent placeholder-white text-white focus:outline-none"
-                />
-                <FontAwesomeIcon
-                  icon={faEnvelope}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-white text-lg pointer-events-none"
-                />
-              </div>
-              <div className="relative border-b-2 border-white">
-                <input
-                  type="password"
-                  id="password"
-                  value={password}
-                  onInput={passwordInputHandler}
-                  minLength={3}
-                  required
-                  placeholder="Hasło"
-                  className="w-full py-4 pr-10 pl-4 border-none bg-transparent placeholder-white text-white focus:outline-none"
-                />
-                <FontAwesomeIcon
-                  icon={faLock}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-white text-lg pointer-events-none"
-                />
-              </div>
-              <div className="flex flex-col sm:flex-row group sm:space-x-4 space-y-4 sm:space-y-0 w-full pt-2">
-                <button
-                  type="submit"
-                  className="flex-1 relative bg-blue-500 text-white px-6 py-3 rounded-lg hover:bg-blue-600 transition duration-300 text-base font-medium"
-                >
-                  Zaloguj się
-                  <FontAwesomeIcon
-                    icon={faChevronRight}
-                    className="absolute group-hover:translate-x-2 right-6 top-1/2 -translate-y-1/2 duration-300 transition-all"
-                  />
-                </button>
-                <a
-                  href="/register"
-                  className="flex-1 px-6 py-3 rounded-lg  text-white hover:bg-white hover:text-blue-500 transition duration-300 text-base font-medium flex items-center justify-center"
-                >
-                  Zarejestruj się
-                </a>
-              </div>
-            </form>
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor="password">Hasło</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
         </div>
-      </div>
-    </div>
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={login.isPending}
+        >
+          {login.isPending ? "Logowanie..." : "Zaloguj się"}
+        </Button>
+      </form>
+      <p className="text-muted-foreground">
+        Nie masz konta?{" "}
+        <Link
+          to="/register"
+          state={state}
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Zarejestruj się
+        </Link>
+      </p>
+    </AuthLayout>
   );
 };
 

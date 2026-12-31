@@ -1,3 +1,5 @@
+import { favouriteTrailSchema, parseBody } from "../validation";
+import { Err } from "../Types";
 import express from "express";
 const router = express.Router();
 import { currentUser, verifyUser } from "../middlewares/verifyUser";
@@ -31,11 +33,10 @@ import favouriteTrailsService from "../services/favouriteTrails";
  *         description: Invalid input data.
  */
 router.post("/", verifyUser, async (req, res, next) => {
-  const { trail_id } = req.body;
-
   const userId = (req.user as { id: number }).id;
 
   try {
+    const { trail_id } = parseBody(favouriteTrailSchema, req.body);
     await assertCanViewTrail(trail_id, currentUser(req));
     const result = await favouriteTrailsService.addFavouriteTrail(
       userId,
@@ -110,7 +111,7 @@ router.delete("/:trailId", verifyUser, async (req, res, next) => {
   const trailId = parseInt(req.params["trailId"] || "0", 10);
 
   if (!trailId) {
-    return next(new Error("Invalid trail ID"));
+    return next(new Err("Invalid trail ID", 400));
   }
 
   try {

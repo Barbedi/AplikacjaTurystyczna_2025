@@ -1,3 +1,4 @@
+import { parseBody, shareTrailSchema } from "../validation";
 import express from "express";
 const router = express.Router();
 import {
@@ -9,10 +10,10 @@ import { assertCanViewTrail, assertOwnsRecord } from "../services/access";
 import communityTrailsService from "../services/communitytrails";
 
 router.post("/", verifyUser, async (req, res, next) => {
-  const { trailId, description } = req.body;
   const userId = (req.user as { id: number }).id;
 
   try {
+    const { trailId, description } = parseBody(shareTrailSchema, req.body);
     // Cudzą trasę można udostępnić tylko wtedy, gdy jest publiczna.
     const trail = await assertCanViewTrail(trailId, currentUser(req));
     if (!trail.is_public) {

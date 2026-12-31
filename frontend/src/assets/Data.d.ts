@@ -2,23 +2,18 @@
 export interface Users {
   id?: number;
   email: string;
-  password: string;
   name: string;
   level_of_experience?: string;
   fitness_level?: string;
   created_at?: string;
-  salt?: string;
   role?: string;
   profile_image?: string;
 }
 
-export interface User {
-  id: number;
-  exp: number;
-  iat: number;
-  email: string;
-  role: string;
-}
+export type NewUser = Users & { password: string };
+
+/** Zalogowany użytkownik: profil i rola. */
+export type CurrentUser = Users & { id: number };
 
 export interface User_Activities {
   id: number;
@@ -48,9 +43,22 @@ export interface Trails {
   points?: TrailPoint[];
   photos?: Photo[];
   duration_minutes: number;
-  public?: boolean;
-  features?: { id: number; name: string; weight: number }[];
+  is_public?: boolean;
+  submitted_at?: string | null;
+  rejection_reason?: string | null;
+  features?: Feature[];
   main_photo?: string;
+}
+
+export interface PendingTrail {
+  id: number;
+  name: string;
+  description: string | null;
+  region: string | null;
+  difficulty: string | null;
+  length_km: number;
+  submitted_at: string;
+  author_name: string | null;
 }
 
 export type NewTrail = Omit<Trails, "id" | "created_at" | "points" | "photos">;
@@ -138,8 +146,7 @@ export interface PeakCollection {
 export interface UserPeak {
   peak_id: number;
   peak_name: string;
-  user_id: number;
-  visited_at: string;
+  peak_elevation: number;
   times_visited: number;
   last_visited: string;
   description?: string;
@@ -147,14 +154,17 @@ export interface UserPeak {
   verified?: boolean;
 }
 
-export interface UserPeaks {
-  id: number;
-  user_id: number;
-  peak_id: number;
+export interface UserPeakDetails extends Peaks {
   visited_at: string;
-  photo_url?: string;
-  description?: string;
+  photo_url?: string | null;
   verified?: boolean;
+  distance_from_peak?: number | null;
+}
+
+export interface Feature {
+  id: number;
+  name: string;
+  weight: number;
 }
 
 // ===================== SHELTERS =====================
@@ -322,14 +332,3 @@ interface Err extends Error {
 export type RouteType = "one-way" | "loop" | "back-and-forth";
 
 export type Region = "Tatry" | "Beskid Sądecki";
-export interface ToastProps {
-  message: string;
-  type?: "primary" | "alt" | "warning" | "danger";
-  icon?: IconDefinition;
-  action?: {
-    label: string;
-    onClick: () => void;
-  };
-  timeout?: number;
-  onClose?: () => void;
-}

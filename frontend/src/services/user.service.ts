@@ -48,16 +48,6 @@ class UsersService {
     });
   };
 
-  getByEmail = (email: string) => {
-    if (!email) throw new Error("Email is required");
-
-    const filter = JSON.stringify([{ by: "email", value: email }]);
-
-    return http.get(`/users?filter=${encodeURIComponent(filter)}`, {
-      withCredentials: true,
-    });
-  };
-
   update = (id: number, data: Users) => {
     if (!id || !data) throw new Error("ID and data are required");
 

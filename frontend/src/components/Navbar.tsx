@@ -1,108 +1,58 @@
-import { useState, useEffect, useContext } from "react";
-import { NavLink, Link } from "react-router-dom";
-import AuthContext from "../store/auth-context";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faUser } from "@fortawesome/free-solid-svg-icons";
+import { LayoutDashboard, LogOut, MountainSnow, UserRound } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import useAuth from "@/hooks/useAuth";
+import useLogout from "@/hooks/useLogout";
 
+const linkClass =
+  "text-base text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15";
+
+/** Górny pasek stron publicznych; biały, bo leży na zdjęciu lub granacie. */
 const Navbar = () => {
-  const { auth, checkAuth, logout } = useContext(AuthContext);
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        await checkAuth();
-      } catch (error) {
-        console.error("Error during authentication check:", error);
-      }
-    })();
-  }, [checkAuth]);
-
-  const toggleMenu = () => setMenuOpen((prev) => !prev);
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (error) {
-      console.error("Logout failed:", error);
-    }
-  };
+  const { user, isPending } = useAuth();
+  const logout = useLogout();
 
   return (
-    <div className="w-full font-lora px-4 py-3 relative">
-      <div className="flex items-center justify-between max-w-[2330px] mx-auto w-full px-6">
-        <div className="flex-shrink-0 ">
-          <Link to="/" className="text-white font-bold text-4xl">
-            HikeUp
-          </Link>
-        </div>
-        <div className="hidden md:flex items-center space-x-4 2xl:text-2xl text-xl flex-shrink-0">
-          {auth ? (
-            <>
-              <NavLink
-                to="/dashboard"
-                className="text-white py-2 px-4 hover:text-gray-300"
-              >
-                Panel
-              </NavLink>
-              <button
-                onClick={handleLogout}
-                className="text-white py-2 px-4 hover:text-gray-300"
-              >
-                Wyloguj się
-              </button>
-            </>
-          ) : (
-            <NavLink
-              to="/login"
-              className="text-white py-2 px-4 hover:text-gray-300"
-            >
-              <FontAwesomeIcon icon={faUser} className="mr-2" />
-              Zaloguj się
-            </NavLink>
-          )}
-        </div>
-        <button
-          onClick={toggleMenu}
-          className="text-white text-3xl md:hidden ml-4"
-          aria-label="Przełącz menu"
-        >
-          ☰
-        </button>
-      </div>
-      {menuOpen && (
-        <div className="md:hidden flex flex-col items-center bg-opacity-95 mt-2 space-y-2 py-4 text-xl">
-          {auth ? (
-            <>
-              <NavLink
-                to="/dashboard"
-                onClick={() => setMenuOpen(false)}
-                className="text-white hover:text-gray-300"
-              >
-                Panel
-              </NavLink>
-              <button
-                onClick={async () => {
-                  await handleLogout();
-                  setMenuOpen(false);
-                }}
-                className="text-white hover:text-gray-300"
-              >
-                Wyloguj się
-              </button>
-            </>
-          ) : (
-            <NavLink
-              to="/login"
-              onClick={() => setMenuOpen(false)}
-              className="text-white hover:text-gray-300"
-            >
-              Zaloguj się
-            </NavLink>
-          )}
-        </div>
+    <nav
+      aria-label="Główna nawigacja"
+      className="mx-auto flex w-full max-w-6xl items-center gap-1 px-4 py-4 md:px-6"
+    >
+      <Link
+        to="/"
+        className="mr-auto flex items-center gap-2 font-lora text-2xl font-semibold text-white"
+      >
+        <MountainSnow className="size-6" aria-hidden />
+        HikeUp
+      </Link>
+      <Button asChild variant="ghost" className={linkClass}>
+        <Link to="/discover">Trasy</Link>
+      </Button>
+      {user ? (
+        <>
+          <Button asChild variant="ghost" className={linkClass}>
+            <Link to="/dashboard">
+              <LayoutDashboard /> Panel
+            </Link>
+          </Button>
+          <Button
+            variant="ghost"
+            className={linkClass}
+            aria-label="Wyloguj się"
+            onClick={logout}
+          >
+            <LogOut /> <span className="max-sm:hidden">Wyloguj się</span>
+          </Button>
+        </>
+      ) : (
+        !isPending && (
+          <Button asChild variant="ghost" className={linkClass}>
+            <Link to="/login">
+              <UserRound /> Zaloguj się
+            </Link>
+          </Button>
+        )
       )}
-    </div>
+    </nav>
   );
 };
 

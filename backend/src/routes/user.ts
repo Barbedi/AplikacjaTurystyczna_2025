@@ -6,7 +6,7 @@ import {
   verifyUser,
 } from "../middlewares/verifyUser";
 import { Err } from "../Types";
-import { isSafeFilename } from "../utils/safeFilename";
+import { parseBody, positiveInt, profileImageSchema, profileSchema } from "../validation";
 
 const router = express.Router();
 /**
@@ -55,8 +55,8 @@ const router = express.Router();
  */
 
 router.get("/", verifyUser, async (req, res) => {
-  const page = parseInt(req.query["page"] as string) || 1;
-  const limit = parseInt(req.query["limit"] as string) || 10;
+  const page = positiveInt(req.query["page"], 1);
+  const limit = positiveInt(req.query["limit"], 10, 200);
   const filter = req.query["filter"] as string | undefined;
   const sort = req.query["sort"] as string | undefined;
 
@@ -168,9 +168,9 @@ router.patch("/:id/img", verifyUser, requireSelf("id"), async function (req, res
   try {
     const { id } = req.params;
     const parsedId = parseInt(id as string, 10);
-    const { img: profileImage } = req.body;
+    const { img: profileImage } = parseBody(profileImageSchema, req.body);
 
-    if (!parsedId || !isSafeFilename(profileImage)) {
+    if (!parsedId) {
       res.status(400).json({ message: "ID i zdjęcie są wymagane." });
       return;
     }
@@ -219,7 +219,7 @@ router.patch("/:id", verifyUser, requireSelf("id"), async (req, res, next) => {
   try {
     const { id } = req.params;
     const parsedId = parseInt(id as string);
-    const userInfo = req.body;
+    const userInfo = parseBody(profileSchema, req.body);
 
     const { message } = await userService.update(parsedId, userInfo);
     res.status(200).json({ message });

@@ -126,7 +126,9 @@ interface Trails {
   points?: TrailPoint[];
   photos?: Photo[];
   duration_minutes: number;
-  public: boolean;
+  is_public: boolean;
+  submitted_at?: string | null;
+  rejection_reason?: string | null;
   main_photo?: string;
 }
 

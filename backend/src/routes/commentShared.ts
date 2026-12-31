@@ -1,3 +1,4 @@
+import { commentSchema, parseBody } from "../validation";
 import express from "express";
 const router = express.Router();
 import { currentUser, verifyUser } from "../middlewares/verifyUser";
@@ -17,7 +18,10 @@ router.get("/:sharedTrailId", verifyUser, async (req, res, next) => {
 
 router.post("/", verifyUser, async (req, res, next) => {
   try {
-    const comment = { ...req.body, user_id: currentUser(req).id };
+    const comment = {
+      ...parseBody(commentSchema, req.body),
+      user_id: currentUser(req).id,
+    };
     const newComment = await commentSharedService.addComment(comment);
     res.status(201).send(newComment);
   } catch (error) {

@@ -1,7 +1,7 @@
 import express from "express";
 const router = express.Router();
 import registerService from "../services/register";
-import { Users } from "../Types";
+import { parseBody, registerSchema } from "../validation";
 
 /**
  * @openapi
@@ -76,16 +76,11 @@ import { Users } from "../Types";
  */
 router.post("/", async function (req, res, next) {
   try {
-    const user: Users = req.body;
+    const user = parseBody(registerSchema, req.body);
     const message = await registerService.registerClient(user);
     res.status(201).json({ message });
-  } catch (err: any) {
-    console.error("Błąd w registerClient:", err);
-    if (err.statusCode) {
-      res.status(err.statusCode).json({ error: err.message });
-    } else {
-      next(err);
-    }
+  } catch (err) {
+    next(err);
   }
 });
 

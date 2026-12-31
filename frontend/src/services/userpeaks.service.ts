@@ -1,8 +1,10 @@
 import httpCommon from "../http-common";
 
 class UserPeaksService {
-  getUserPeaks = (userId: number, page: number = 1) => {
-    return httpCommon.get(`/peaks/users/${userId}?page=${page}`);
+  getUserPeaks = (userId: number, page: number = 1, limit: number = 12) => {
+    return httpCommon.get(`/peaks/users/${userId}`, {
+      params: { page, limit },
+    });
   };
   addPeakUsers = (
     peakId: number,

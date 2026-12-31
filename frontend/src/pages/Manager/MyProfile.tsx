@@ -1,391 +1,311 @@
-import { useContext, useEffect, useRef, useState } from "react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useRef, useState } from "react";
+import { Camera, Footprints } from "lucide-react";
+import { toast } from "sonner";
+import { CurrentUser } from "@/assets/Data";
+import CrownProgress from "@/components/panel/CrownProgress";
+import EmptyState from "@/components/panel/EmptyState";
+import PagePagination from "@/components/panel/PagePagination";
+import QueryView from "@/components/panel/QueryView";
+import Stat from "@/components/panel/Stat";
+import UserAvatar from "@/components/panel/UserAvatar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  faCircleUser,
-  faUser,
-  faEnvelope,
-  faPersonHiking,
-  faPersonRunning,
-  faSave,
-  faTimes,
-  faGear,
-} from "@fortawesome/free-solid-svg-icons";
-import AuthContext from "../../store/auth-context";
-import useGetUsers from "../../hooks/user/useGetUser";
-import useUpdateUser from "../../hooks/user/useUpdateUser";
-import filesService from "../../services/files.service";
-import { Users, User_Activities, PageData } from "../../assets/Data";
-import logsService from "../../services/logs.service";
-import UserActivity from "../../components/Manager/User/UserActivity";
-import { useSearchParams } from "react-router-dom";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useActivities, useStatistics } from "@/hooks/queries";
+import useAction from "@/hooks/useAction";
+import useAuth, { refreshSession } from "@/hooks/useAuth";
+import usePage from "@/hooks/usePage";
+import filesService from "@/services/files.service";
+import usersService from "@/services/user.service";
+import { getActivity } from "@/utils/activity";
+import { formatDate, timeAgo } from "@/utils/format";
+import { experienceLabels, fitnessLabels } from "@/utils/labels";
+import { MAX_PHOTO_BYTES } from "@/utils/photo";
 
-const MyProfile = () => {
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData, loading } = useGetUsers();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const { updateUserImg, updateUser } = useUpdateUser();
-  const { refreshUserProfile } = useContext(AuthContext);
-  const [editMode, setEditMode] = useState(false);
-  const [editedUser, setEditedUser] = useState<Users | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [activities, setActivities] = useState<User_Activities[]>([]);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [pageData, setPageData] = useState<PageData>({
-    page: parseInt(searchParams.get("page") || "1"),
-    pages: 1,
-  });
+const AvatarUpload = ({ user }: { user: CurrentUser }) => {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const upload = useAction(
+    async (file: File) => {
+      const { data } = await filesService.upload(file);
+      await usersService.updateImg(user.id, data.file.filename);
+      await refreshSession();
+    },
+    { success: "Zdjęcie zmienione", error: "Nie udało się zmienić zdjęcia" },
+  );
 
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-
-  const currentUser = usersData?.[0][0];
-
-  useEffect(() => {
-    if (currentUser?.profile_image) {
-      setPreviewUrl(filesService.getImgUrl(currentUser.profile_image));
-    }
-    if (currentUser) {
-      setEditedUser(currentUser);
-    }
-  }, [currentUser]);
-
-  useEffect(() => {
-    if (currentUser?.id) {
-      logsService
-        .getUserActivities(currentUser.id, pageData.page)
-        .then((response) => {
-          setActivities(response.data.data);
-          setPageData((prev) => ({
-            ...prev,
-            pages: response.data.totalPages,
-          }));
-        })
-        .catch((error) => {
-          console.error("Error fetching user activities:", error);
-        });
-    }
-  }, [currentUser, pageData.page]);
-
-  useEffect(() => {
-    const currentPage = parseInt(searchParams.get("page") || "1");
-    if (pageData.page !== currentPage) {
-      setSearchParams({ page: pageData.page.toString() });
-    }
-  }, [pageData.page, searchParams, setSearchParams]);
-
-  const handlePhotoClick = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file || !currentUser?.id) return;
-
-    const maxSize = 5 * 1024 * 1024;
-    if (file.size > maxSize) {
-      console.error("Plik jest zbyt duży. Maksymalny rozmiar to 5MB.");
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > MAX_PHOTO_BYTES) {
+      toast.warning("Zdjęcie może mieć najwyżej 5 MB");
       return;
     }
-
-    try {
-      const response = await filesService.upload(file);
-      const filename = response.data.file?.filename;
-
-      if (!filename) throw new Error("Brak nazwy pliku w odpowiedzi");
-
-      const imageUrl = filesService.getImgUrl(filename);
-      setPreviewUrl(imageUrl);
-
-      await updateUserImg(currentUser.id, filename);
-      refreshUserProfile();
-    } catch (err) {
-      console.error("Błąd podczas przesyłania pliku:", err);
-    }
-  };
-
-  const handleEditMode = () => {
-    setEditMode(true);
-  };
-
-  const handleCancelEdit = () => {
-    setEditMode(false);
-    if (currentUser) {
-      setEditedUser(currentUser);
-    }
-  };
-
-  const handleSaveChanges = async () => {
-    if (!editedUser || !currentUser?.id) return;
-
-    setIsSaving(true);
-    try {
-      const message = await updateUser(currentUser.id, editedUser);
-      if (message) {
-        setEditMode(false);
-        refreshUserProfile();
-        getUserByEmail(user?.email || "");
-      }
-    } catch (error) {
-      console.error("Error saving profile changes:", error);
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
-  ) => {
-    const { id, value } = e.target;
-    if (editedUser) {
-      setEditedUser({
-        ...editedUser,
-        [id]: value,
-      });
-    }
+    upload.mutate(file);
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 md:px-6 mt-4 md:mt-8">
-  {!loading && currentUser && (
-    <div className="">
-      <div className="px-4 md:px-6 relative">
-        <div className="flex flex-col items-center gap-4 md:gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-          <div className="flex flex-col items-center gap-4 md:gap-6 lg:flex-row lg:items-center">
-            <div
-              className="group cursor-pointer relative"
-              onClick={handlePhotoClick}
-            >
-              <div className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-full shadow-lg ring-4 ring-white/20 overflow-hidden">
-                {previewUrl ? (
-                  <img
-                    src={previewUrl}
-                    alt="Zdjęcie profilowe"
-                    className="w-full h-full object-cover transition duration-300 group-hover:opacity-80"
-                  />
-                ) : (
-                  <div className="bg-white/10 w-full h-full flex items-center justify-center">
-                    <FontAwesomeIcon
-                      icon={faCircleUser}
-                      className="text-5xl sm:text-6xl md:text-7xl text-white/80"
-                    />
-                  </div>
-                )}
-              </div>
-              <div className="absolute inset-0 rounded-full flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition duration-300">
-                <span className="text-white text-xs sm:text-sm font-medium px-2 text-center">
-                  Zmień zdjęcie
-                </span>
-              </div>
-            </div>
+    <div className="relative w-fit">
+      <UserAvatar
+        name={user.name}
+        image={user.profile_image}
+        className="size-28 border-4 border-card text-4xl"
+      />
+      <Button
+        size="icon"
+        variant="secondary"
+        aria-label="Zmień zdjęcie profilowe"
+        title="Zmień zdjęcie profilowe"
+        disabled={upload.isPending}
+        onClick={() => fileInput.current?.click()}
+        className="absolute right-0 bottom-0 rounded-full border-2 border-card"
+      >
+        <Camera />
+      </Button>
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/*"
+        onChange={handleFile}
+        className="hidden"
+      />
+    </div>
+  );
+};
 
-            <div className="text-center lg:text-left">
-              <h1 className="text-2xl sm:text-3xl font-lora font-bold text-white">
-                {currentUser.name || "Użytkownik HikeUp"}
-              </h1>
-              <p className="text-white/70 mt-1 text-sm sm:text-base">{currentUser.email}</p>
-            </div>
-          </div>
+interface LevelSelectProps {
+  id: string;
+  label: string;
+  options: Record<string, string>;
+  value: string;
+  onChange: (value: string) => void;
+}
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleFileChange}
-            className="hidden"
-          />
+const LevelSelect = ({
+  id,
+  label,
+  options,
+  value,
+  onChange,
+}: LevelSelectProps) => (
+  <div className="space-y-2">
+    <Label htmlFor={id}>{label}</Label>
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger id={id} className="w-full">
+        <SelectValue placeholder="Wybierz" />
+      </SelectTrigger>
+      <SelectContent>
+        {Object.entries(options).map(([key, name]) => (
+          <SelectItem key={key} value={key}>
+            {name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  </div>
+);
 
-          <div className="flex gap-2 w-full sm:w-auto justify-center">
-            {!editMode ? (
-              <button
-                onClick={handleEditMode}
-                className="bg-white/20 hover:bg-white/30 transition duration-300 text-white px-3 sm:px-4 py-2 rounded-lg flex items-center gap-2 text-sm sm:text-base"
-              >
-                <FontAwesomeIcon icon={faGear} />
-                <span className="hidden sm:inline">Edytuj profil</span>
-                <span className="sm:hidden">Edytuj</span>
-              </button>
-            ) : (
-              <div className="flex gap-2 flex-wrap justify-center">
-                <button
-                  onClick={handleSaveChanges}
-                  disabled={isSaving}
-                  className="bg-green-600/80 hover:bg-green-600 transition duration-300 text-white px-3 sm:px-4 py-2 rounded-lg flex items-center gap-2 text-sm sm:text-base"
-                >
-                  <FontAwesomeIcon icon={faSave} />
-                  <span>{isSaving ? "Zapisywanie..." : "Zapisz"}</span>
-                </button>
-                <button
-                  onClick={handleCancelEdit}
-                  className="bg-red-600/80 hover:bg-red-600 transition duration-300 text-white px-3 sm:px-4 py-2 rounded-lg flex items-center gap-2 text-sm sm:text-base"
-                >
-                  <FontAwesomeIcon icon={faTimes} />
-                  <span>Anuluj</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+const ProfileForm = ({ user }: { user: CurrentUser }) => {
+  const saved = {
+    name: user.name,
+    level_of_experience: user.level_of_experience ?? "",
+    fitness_level: user.fitness_level ?? "",
+  };
+  const [form, setForm] = useState(saved);
+  const isChanged = JSON.stringify(form) !== JSON.stringify(saved);
+  const save = useAction(
+    async () => {
+      await usersService.update(user.id, { ...user, ...form });
+      await refreshSession();
+    },
+    { success: "Profil zapisany", error: "Nie udało się zapisać profilu" },
+  );
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+      className="space-y-5 rounded-xl border bg-card p-5"
+    >
+      <div>
+        <h2 className="font-lora text-xl font-semibold">Dane i kondycja</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Na podstawie doświadczenia i kondycji dobieramy proponowane trasy.
+        </p>
       </div>
-      
-      <div className="p-4 md:p-6 flex flex-col gap-6 lg:flex-row">
-        <div className="w-full lg:w-1/2">
-          <h2 className="text-lg sm:text-xl font-lora text-white mb-4 pb-2 border-b border-white/10">
-            Dane profilu
-          </h2>
+      <div className="space-y-2">
+        <Label htmlFor="name">Imię i nazwisko</Label>
+        <Input
+          id="name"
+          required
+          autoComplete="name"
+          value={form.name}
+          onChange={(event) => setForm({ ...form, name: event.target.value })}
+        />
+      </div>
+      <LevelSelect
+        id="level_of_experience"
+        label="Doświadczenie w górach"
+        options={experienceLabels}
+        value={form.level_of_experience}
+        onChange={(value) => setForm({ ...form, level_of_experience: value })}
+      />
+      <LevelSelect
+        id="fitness_level"
+        label="Aktywność fizyczna"
+        options={fitnessLabels}
+        value={form.fitness_level}
+        onChange={(value) => setForm({ ...form, fitness_level: value })}
+      />
+      <div className="flex gap-2">
+        <Button
+          type="submit"
+          disabled={!isChanged || !form.name.trim() || save.isPending}
+        >
+          {save.isPending ? "Zapisywanie..." : "Zapisz zmiany"}
+        </Button>
+        {isChanged && (
+          <Button type="button" variant="ghost" onClick={() => setForm(saved)}>
+            Cofnij
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+};
 
-          <div className="space-y-4 sm:space-y-5">
-            <div className="bg-white/5 rounded-xl p-3 sm:p-4">
-              <div className="flex items-center mb-2">
-                <FontAwesomeIcon
-                  icon={faUser}
-                  className="text-white/70 w-5 sm:w-6"
-                />
-                <p className="text-white/70 ml-2 sm:ml-3 text-sm sm:text-base">Imię i nazwisko</p>
-              </div>
-              <input
-                type="text"
-                id="name"
-                value={editMode ? editedUser?.name : currentUser.name}
-                onChange={handleInputChange}
-                readOnly={!editMode}
-                className={`w-full px-3 py-2 rounded-lg text-sm sm:text-base ${
-                  editMode
-                    ? "bg-white/10 border border-white/30"
-                    : "bg-transparent"
-                } text-white placeholder-white focus:outline-none ${
-                  editMode && "focus:border-accent"
-                }`}
-              />
-            </div>
+const ActivityList = () => {
+  const [page, setPage] = usePage();
+  const activities = useActivities(page);
 
-            <div className="bg-white/5 rounded-xl p-3 sm:p-4">
-              <div className="flex items-center mb-2">
-                <FontAwesomeIcon
-                  icon={faEnvelope}
-                  className="text-white/70 w-5 sm:w-6"
-                />
-                <p className="text-white/70 ml-2 sm:ml-3 text-sm sm:text-base">Email</p>
-              </div>
-              <input
-                type="email"
-                id="email"
-                value={currentUser.email}
-                readOnly
-                className="w-full px-3 py-2 rounded-lg text-white text-sm sm:text-base bg-transparent"
-              />
-            </div>
+  return (
+    <section className="space-y-4 rounded-xl border bg-card p-5">
+      <h2 className="font-lora text-xl font-semibold">Ostatnia aktywność</h2>
+      <QueryView
+        query={activities}
+        empty={
+          <EmptyState
+            icon={Footprints}
+            title="Tu pojawi się Twoja aktywność"
+            description="Nowe trasy, zdobyte szczyty, polubienia i komentarze."
+          />
+        }
+      >
+        {({ data, totalPages }) => (
+          <>
+            <ol>
+              {data.map((activity) => {
+                const { icon: Icon, label } = getActivity(activity.action_type);
+                return (
+                  <li
+                    key={activity.id}
+                    className="group relative flex gap-3 pb-5 last:pb-0"
+                  >
+                    <span
+                      aria-hidden
+                      className="absolute top-9 bottom-0 left-4 w-px bg-border group-last:hidden"
+                    />
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+                      <Icon className="size-4" aria-hidden />
+                    </span>
+                    <div className="min-w-0 text-sm">
+                      <p className="font-medium break-words">
+                        {activity.target_name}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {label},{" "}
+                        <time
+                          dateTime={activity.created_at}
+                          title={formatDate(activity.created_at)}
+                        >
+                          {timeAgo(activity.created_at)}
+                        </time>
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            <PagePagination page={page} pages={totalPages} onChange={setPage} />
+          </>
+        )}
+      </QueryView>
+    </section>
+  );
+};
 
-            <div className="bg-white/5 rounded-xl p-3 sm:p-4">
-              <div className="flex items-center mb-2">
-                <FontAwesomeIcon
-                  icon={faPersonHiking}
-                  className="text-white/70 w-5 sm:w-6"
-                />
-                <p className="text-white/70 ml-2 sm:ml-3 text-sm sm:text-base">Poziom doświadczenia</p>
-              </div>
-              <select
-                id="level_of_experience"
-                disabled={!editMode}
-                className={`w-full px-3 py-2 rounded-lg text-sm sm:text-base ${
-                  editMode
-                    ? "bg-white/10 border border-white/30"
-                    : "bg-transparent"
-                } text-white placeholder-white focus:outline-none ${
-                  editMode && "focus:border-accent"
-                }`}
-                value={
-                  editMode
-                    ? editedUser?.level_of_experience
-                    : currentUser.level_of_experience
-                }
-                onChange={handleInputChange}
-              >
-                <option className="bg-gray-800" value="">
-                  Wybierz poziom doświadczenia
-                </option>
-                <option className="bg-gray-800" value="beginner">
-                  Początkujący
-                </option>
-                <option className="bg-gray-800" value="intermediate">
-                  Średniozaawansowany
-                </option>
-                <option className="bg-gray-800" value="advanced">
-                  Zaawansowany
-                </option>
-                <option className="bg-gray-800" value="expert">
-                  Ekspert
-                </option>
-                <option className="bg-gray-800" value="pro">
-                  Profesjonalista
-                </option>
-              </select>
-            </div>
+const MyProfile = () => {
+  const { user } = useAuth();
+  const { data: statistics } = useStatistics();
+  if (!user) return null;
 
-            <div className="bg-white/5 rounded-xl p-3 sm:p-4">
-              <div className="flex items-center mb-2">
-                <FontAwesomeIcon
-                  icon={faPersonRunning}
-                  className="text-white/70 w-5 sm:w-6"
-                />
-                <p className="text-white/70 ml-2 sm:ml-3 text-sm sm:text-base">Poziom wysportowania</p>
-              </div>
-              <select
-                id="fitness_level"
-                disabled={!editMode}
-                className={`w-full px-3 py-2 rounded-lg text-sm sm:text-base ${
-                  editMode
-                    ? "bg-white/10 border border-white/30"
-                    : "bg-transparent"
-                } text-white placeholder-white focus:outline-none ${
-                  editMode && "focus:border-accent"
-                }`}
-                value={
-                  editMode
-                    ? editedUser?.fitness_level
-                    : currentUser.fitness_level
-                }
-                onChange={handleInputChange}
-              >
-                <option className="bg-gray-800" value="">
-                  Wybierz poziom wysportowania
-                </option>
-                <option className="bg-gray-800" value="beginner">
-                  Brak aktywności
-                </option>
-                <option className="bg-gray-800" value="intermediate">
-                  Aktywności 1 - 2 razy w tygodniu
-                </option>
-                <option className="bg-gray-800" value="advanced">
-                  Aktywności 3 - 4 razy w tygodniu
-                </option>
-                <option className="bg-gray-800" value="expert">
-                  Aktywności 5 - 6 razy w tygodniu
-                </option>
-                <option className="bg-gray-800" value="pro">
-                  Aktywności codziennie
-                </option>
-              </select>
-            </div>
+  return (
+    <div className="space-y-6">
+      <header className="overflow-hidden rounded-xl border bg-card">
+        <img
+          src="/assets/img/panel/profile.webp"
+          alt=""
+          className="h-36 w-full object-cover sm:h-52"
+        />
+        <div className="-mt-14 flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end">
+          <AvatarUpload user={user} />
+          <div className="min-w-0">
+            <h1 className="font-lora text-3xl font-semibold break-words">
+              {user.name}
+            </h1>
+            <p className="text-muted-foreground break-words">
+              {user.email}
+              {user.created_at && `, konto od ${formatDate(user.created_at)}`}
+            </p>
           </div>
         </div>
-        
-        <div className="w-full lg:w-1/2">
-          <UserActivity
-            activities={activities}
-            pageData={pageData}
-            setPageData={setPageData}
-          />
+      </header>
+
+      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Stat label="Zdobyte szczyty" value={statistics?.allUserPeaks ?? "—"} />
+        <Stat
+          label="Utworzone trasy"
+          value={statistics?.allUserTrails ?? "—"}
+        />
+        <Stat
+          label="Udostępnione trasy"
+          value={statistics?.allUserTrailsShared ?? "—"}
+        />
+        <Stat
+          label="Ostatni szczyt"
+          value={statistics?.lastPeak?.name ?? "—"}
+        />
+      </dl>
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="space-y-6">
+          <ProfileForm user={user} />
+          <section className="space-y-5 rounded-xl border bg-card p-5">
+            <h2 className="font-lora text-xl font-semibold">Korony gór</h2>
+            <CrownProgress
+              title="Korona Gór Polski"
+              to="/dashboard/crown-peaks/crown-poland"
+              crown={statistics?.crowns.kgp}
+            />
+            <CrownProgress
+              title="Korona Beskidu Sądeckiego"
+              to="/dashboard/crown-peaks/crown-beskid"
+              crown={statistics?.crowns.kbs}
+            />
+          </section>
         </div>
+        <ActivityList />
       </div>
     </div>
-  )}
-</div>
   );
 };
 

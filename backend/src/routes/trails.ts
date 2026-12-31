@@ -1,6 +1,14 @@
+import {
+  createTrailSchema,
+  parseBody,
+  positiveInt,
+  publicationDecisionSchema,
+  trailPhotosSchema,
+  updateTrailSchema,
+} from "../validation";
 import express from "express";
 import TrailsService from "../services/trails";
-import TrailPointsService from "../services/trailsPoint";
+import publicationService from "../services/publication";
 import { Err } from "../Types";
 import {
   currentUser,
@@ -9,7 +17,6 @@ import {
   requireAdmin,
   verifyUser,
 } from "../middlewares/verifyUser";
-import { isSafeFilename } from "../utils/safeFilename";
 import { assertCanEditTrail, assertCanViewTrail } from "../services/access";
 
 const router = express.Router();
@@ -61,8 +68,8 @@ const router = express.Router();
 router.get("/", async (req, res, next) => {
   try {
     const { page, limit } = req.query;
-    const parsedPage = page ? parseInt(page as string) : undefined;
-    const parsedLimit = limit ? parseInt(limit as string) : undefined;
+    const parsedPage = positiveInt(page, undefined);
+    const parsedLimit = positiveInt(limit, undefined, 200);
 
     const result = await TrailsService.getTrailsByPublic(
       parsedPage,
@@ -111,6 +118,21 @@ router.get("/all", verifyUser, requireAdmin, async (_req, res, next) => {
 });
 
 /**
+ * @openapi
+ * /trails/pending:
+ *   get:
+ *     tags:
+ *       - Trails
+ *     summary: Trasy czekające na publikację (tylko admin)
+ *     responses:
+ *       200:
+ *         description: Lista zgłoszonych tras
+ */
+router.get("/pending", verifyUser, requireAdmin, async (_req, res) => {
+  res.json({ data: await publicationService.getPending() });
+});
+
+/**
  * @swagger
  * /trails/random:
  *   get:
@@ -138,7 +160,7 @@ router.get("/all", verifyUser, requireAdmin, async (_req, res, next) => {
 router.get("/random", async (req, res, next) => {
   try {
     const { limit } = req.query;
-    const parsedLimit = limit ? parseInt(limit as string) : 3;
+    const parsedLimit = positiveInt(limit, 3, 200);
 
     const result = await TrailsService.getRandomPublicTrails(parsedLimit);
     res.status(200).json(result);
@@ -204,8 +226,8 @@ router.get("/random", async (req, res, next) => {
 router.get("/user/:userId", optionalUser, async (req, res, next) => {
   try {
     const { page, limit } = req.query;
-    const parsedPage = page ? parseInt(page as string) : undefined;
-    const parsedLimit = limit ? parseInt(limit as string) : undefined;
+    const parsedPage = positiveInt(page, undefined);
+    const parsedLimit = positiveInt(limit, undefined, 200);
     const userId = req.params.userId;
     const result = await TrailsService.getTrailsByUser(
       userId,
@@ -275,8 +297,8 @@ router.get("/:id", optionalUser, async (req, res, next) => {
 router.get("/region/:region", async (req, res, next) => {
   try {
     const { page, limit } = req.query;
-    const parsedPage = page ? parseInt(page as string) : 1;
-    const parsedLimit = limit ? parseInt(limit as string) : 6;
+    const parsedPage = positiveInt(page, 1);
+    const parsedLimit = positiveInt(limit, 6, 200);
     const region = req.params.region;
 
     const result = await TrailsService.getTrailsByRegion(
@@ -424,23 +446,11 @@ router.get("/:id/photos", optionalUser, async (req, res, next) => {
  */
 router.post("/", verifyUser, async (req, res, next) => {
   try {
-    const { points, ...trailData } = req.body;
-
-    const result = await TrailsService.createTrail({
-      ...trailData,
-      created_by: currentUser(req).id,
-    });
-
-    if (points && Array.isArray(points) && points.length > 0) {
-      const parsedPoints = points.map((p: any, i: number) => ({
-        lat: p.coordinates[0],
-        lng: p.coordinates[1],
-        name: p.name || null,
-        point_order: i,
-      }));
-
-      await TrailPointsService.addPointsForTrail(result.id, parsedPoints);
-    }
+    const { points, ...trail } = parseBody(createTrailSchema, req.body);
+    const result = await TrailsService.createTrail(
+      { ...trail, created_by: currentUser(req).id },
+      points ?? [],
+    );
 
     res.status(201).json({ data: result });
   } catch (error) {
@@ -524,27 +534,17 @@ router.patch("/:id", verifyUser, async (req, res, next) => {
       throw new Err("Nieprawidłowe ID", 400);
     }
 
-    await assertCanEditTrail(parsedId, currentUser(req));
-    const { points, created_by: _ignored, ...trailData } = req.body;
-
-    const result = await TrailsService.updateTrail(parsedId, trailData);
+    const user = currentUser(req);
+    await assertCanEditTrail(parsedId, user);
+    const { points, ...trail } = parseBody(updateTrailSchema, req.body);
+    const result = await TrailsService.updateTrail(
+      parsedId,
+      trail,
+      points ?? undefined,
+      user.role !== "admin",
+    );
     if (!result) {
       throw new Err("Trasa nie znaleziona", 404);
-    }
-
-    if (points && Array.isArray(points)) {
-      await TrailPointsService.deletePointsByTrailId(parsedId);
-
-      if (points.length > 0) {
-        const parsedPoints = points.map((p: any, i: number) => ({
-          lat: p.coordinates[0],
-          lng: p.coordinates[1],
-          name: p.name || null,
-          point_order: i,
-        }));
-
-        await TrailPointsService.addPointsForTrail(parsedId, parsedPoints);
-      }
     }
 
     res.status(200).json({ data: result });
@@ -587,8 +587,6 @@ router.delete("/:id", verifyUser, async (req, res, next) => {
     }
 
     await assertCanEditTrail(parsedId, currentUser(req));
-    await TrailPointsService.deletePointsByTrailId(parsedId);
-
     await TrailsService.deleteTrail(parsedId);
     res.status(204).send();
   } catch (error) {
@@ -701,16 +699,14 @@ router.patch("/:id/photos", verifyUser, async (req, res, next) => {
       throw new Err("Nieprawidłowe ID", 400);
     }
 
-    await assertCanEditTrail(parsedId, currentUser(req));
-    const photos = req.body;
-    if (
-      !Array.isArray(photos) ||
-      !photos.every((photo) => isSafeFilename(photo?.image_name))
-    ) {
-      throw new Err("Nieprawidłowy format danych zdjęć", 400);
-    }
-
-    const result = await TrailsService.updateTrailPhotos(parsedId, photos);
+    const user = currentUser(req);
+    await assertCanEditTrail(parsedId, user);
+    const photos = parseBody(trailPhotosSchema, req.body);
+    const result = await TrailsService.updateTrailPhotos(
+      parsedId,
+      photos,
+      user.role !== "admin",
+    );
     res
       .status(200)
       .json({ message: "Photos updated successfully", data: result });
@@ -721,6 +717,63 @@ router.patch("/:id/photos", verifyUser, async (req, res, next) => {
       next(error);
     }
   }
+});
+
+/**
+ * @openapi
+ * /trails/{id}/publication:
+ *   post:
+ *     tags:
+ *       - Trails
+ *     summary: Zgłasza trasę do publikacji (autor)
+ *     responses:
+ *       200:
+ *         description: Trasa czeka na decyzję
+ *       409:
+ *         description: Trasa jest już publiczna lub zgłoszona
+ *   patch:
+ *     tags:
+ *       - Trails
+ *     summary: Zatwierdza lub odrzuca zgłoszenie (tylko admin)
+ *     responses:
+ *       200:
+ *         description: Decyzja zapisana
+ *   delete:
+ *     tags:
+ *       - Trails
+ *     summary: Cofa zgłoszenie lub ukrywa opublikowaną trasę (autor)
+ *     responses:
+ *       204:
+ *         description: Trasa jest prywatna
+ */
+router.post("/:id/publication", verifyUser, async (req, res) => {
+  const id = Number(req.params["id"]);
+  await assertCanEditTrail(id, currentUser(req));
+  await publicationService.submit(id);
+  res.json({ message: "Trasa czeka na zatwierdzenie" });
+});
+
+router.patch(
+  "/:id/publication",
+  verifyUser,
+  requireAdmin,
+  async (req, res) => {
+    const id = Number(req.params["id"]);
+    await assertCanEditTrail(id, currentUser(req));
+    const body = parseBody(publicationDecisionSchema, req.body);
+    await publicationService.decide(
+      id,
+      body.decision === "reject" ? body.reason : null,
+    );
+    res.json({ message: "Decyzja zapisana" });
+  },
+);
+
+router.delete("/:id/publication", verifyUser, async (req, res) => {
+  const id = Number(req.params["id"]);
+  await assertCanEditTrail(id, currentUser(req));
+  await publicationService.withdraw(id);
+  res.status(204).send();
 });
 
 export default router;

@@ -28,9 +28,6 @@ async function getFavouriteTrails(userId: number) {
 
   const result = await db.query(query, [userId]);
 
-  if (result.rowCount === 0) {
-    throw new Err("No favorite trails found", 404);
-  }
 
   return result.rows as FavoriteTrails[];
 }

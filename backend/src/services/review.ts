@@ -1,6 +1,8 @@
 import db from "../db";
 import helper from "../helper";
+import { z } from "zod";
 import { Err, Review } from "../Types";
+import type { reviewSchema } from "../validation";
 
 async function getAllReviews() {
   const query = `
@@ -42,9 +44,6 @@ async function getReviewByUserId(userId: number, page = 1, limit = 6) {
     LIMIT $2 OFFSET $3
     `;
   const result = await db.query(query, [userId, limit, offset]);
-  if (result.rowCount === 0) {
-    throw new Err("No reviews found for this user", 404);
-  }
   const countQuery = `
       SELECT COUNT(*) FROM reviews WHERE user_id = $1
     `;
@@ -77,20 +76,15 @@ async function getReviewForTrail(trailId: number) {
     ORDER BY r.created_at DESC;
     `;
   const result = await db.query(query, [trailId]);
-  if (result.rowCount === 0) {
-    throw new Err("No reviews found for this trail", 404);
-  }
   return {
     data: result.rows as Review[],
     message: `Successfully fetched reviews for trail ${trailId}`,
   };
 }
 
-async function createReview(data: Review) {
-  if (!data.trail_id && !data.peak_id) {
-    throw new Err("Either trail_id or peak_id is required", 400);
-  }
-
+async function createReview(
+  data: z.infer<typeof reviewSchema> & { user_id: number },
+) {
   const query = `
         INSERT INTO reviews (user_id, trail_id, peak_id, comment, rating, created_at)
         VALUES ($1, $2, $3, $4, $5, NOW())

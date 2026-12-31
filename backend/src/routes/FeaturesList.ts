@@ -1,3 +1,4 @@
+import { parseBody, trailFeaturesSchema } from "../validation";
 import express from "express";
 import FeaturesList from "../services/FeaturesList";
 import { Err } from "../Types";
@@ -30,14 +31,14 @@ router.get("/:id", async (req, res, next) => {
 
 router.post("/:trailId/update", verifyUser, async (req, res, next) => {
   const trailId = parseInt(req.params["trailId"] as string, 10);
-  const { featureIds } = req.body;
 
-  if (isNaN(trailId) || !Array.isArray(featureIds)) {
-    return next(new Err("Invalid trail ID or feature IDs", 400));
+  if (isNaN(trailId)) {
+    return next(new Err("Invalid trail ID", 400));
   }
 
   try {
     await assertCanEditTrail(trailId, currentUser(req));
+    const { featureIds } = parseBody(trailFeaturesSchema, req.body);
     const result = await FeaturesList.updateTrailFeatures(trailId, featureIds);
     res.json(result);
   } catch (error) {

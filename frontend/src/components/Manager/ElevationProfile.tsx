@@ -15,6 +15,20 @@ interface ElevationData {
   onHoverPoint?: (lat: number, lng: number) => void;
 }
 
+const colors = {
+  text: "var(--muted-foreground)",
+  axis: "var(--border)",
+  grid: "var(--border)",
+  line: "var(--primary)",
+  dotRing: "var(--card)",
+  tooltip: {
+    backgroundColor: "var(--popover)",
+    border: "1px solid var(--border)",
+    borderRadius: "8px",
+    color: "var(--popover-foreground)",
+  },
+};
+
 const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
   const lastIndex = useRef(-1);
 
@@ -65,8 +79,10 @@ const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
       .filter((e) => !isNaN(e));
     const minElevation = Math.min(...elevations);
     const maxElevation = Math.max(...elevations);
-    const margin = (maxElevation - minElevation) * 0.1;
-    const yDomain = [Math.max(0, minElevation - margin), maxElevation + margin];
+    const yDomain = [
+      Math.floor(minElevation / 100) * 100,
+      Math.ceil(maxElevation / 100) * 100,
+    ];
 
     return { coords, elevationData, totalDistanceKm, yDomain };
   }, [route]);
@@ -116,12 +132,8 @@ const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
       <Tooltip
         formatter={(value: number) => [`${Math.round(value)} m`, "Wysokość"]}
         labelFormatter={(label: number) => `Dystans: ${label} km`}
-        contentStyle={{
-          backgroundColor: "rgba(0,0,0,0.8)",
-          border: "1px solid rgba(255,255,255,0.3)",
-          borderRadius: "8px",
-          color: "white",
-        }}
+        contentStyle={colors.tooltip}
+        itemStyle={{ color: "inherit" }}
         animationDuration={100}
       />
     ),
@@ -130,7 +142,11 @@ const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
 
   const memoizedGrid = useMemo(
     () => (
-      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.2)" />
+      <CartesianGrid
+        strokeDasharray="3 3"
+        stroke={colors.grid}
+        vertical={false}
+      />
     ),
     [],
   );
@@ -143,9 +159,9 @@ const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
         domain={[0, totalDistanceKm]}
         tickFormatter={(value) => `${value} km`}
         name="Dystans"
-        tick={{ fill: "white", fontSize: 12 }}
-        axisLine={{ stroke: "rgba(255,255,255,0.3)" }}
-        tickLine={{ stroke: "rgba(255,255,255,0.3)" }}
+        tick={{ fill: colors.text, fontSize: 12 }}
+        axisLine={{ stroke: colors.axis }}
+        tickLine={{ stroke: colors.axis }}
       />
     ),
     [totalDistanceKm],
@@ -159,9 +175,9 @@ const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
         domain={yDomain}
         tickFormatter={(value) => `${Math.round(value)} m`}
         name="Wysokość"
-        tick={{ fill: "white", fontSize: 12 }}
-        axisLine={{ stroke: "rgba(255,255,255,0.3)" }}
-        tickLine={{ stroke: "rgba(255,255,255,0.3)" }}
+        tick={{ fill: colors.text, fontSize: 12 }}
+        axisLine={{ stroke: colors.axis }}
+        tickLine={{ stroke: colors.axis }}
       />
     ),
     [yDomain],
@@ -172,13 +188,18 @@ const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
       <Line
         type="monotone"
         dataKey="elevation"
-        stroke="#9333ea"
+        stroke={colors.line}
         strokeWidth={2}
         dot={false}
         name="Wysokość"
-        activeDot={{ r: 6, fill: "#9333ea", strokeWidth: 2, stroke: "#ffffff" }}
+        activeDot={{
+          r: 6,
+          fill: colors.line,
+          strokeWidth: 2,
+          stroke: colors.dotRing,
+        }}
         connectNulls={false}
-        isAnimationActive={true}
+        isAnimationActive={false}
       />
     ),
     [],
@@ -186,7 +207,9 @@ const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
 
   if (!route || !route.features || route.features.length === 0) {
     return (
-      <div className="w-full h-64 flex items-center justify-center text-white/70">
+      <div
+        className={`w-full h-64 flex items-center justify-center text-muted-foreground`}
+      >
         <p>Brak danych o wysokości</p>
       </div>
     );
@@ -194,7 +217,9 @@ const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
 
   if (elevationData.length === 0) {
     return (
-      <div className="w-full h-64 flex items-center justify-center text-white/70">
+      <div
+        className={`w-full h-64 flex items-center justify-center text-muted-foreground`}
+      >
         <p>Ładowanie profilu wysokości...</p>
       </div>
     );
@@ -202,12 +227,17 @@ const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
 
   return (
     <div className="w-full h-64">
-      <ResponsiveContainer width="100%" height="90%">
+      <ResponsiveContainer width="100%" height={"100%"}>
         <LineChart
           data={elevationData}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
-          margin={{ top: 10, bottom: 20, left: 10, right: 10 }}
+          margin={{
+            top: 10,
+            bottom: 0,
+            left: -10,
+            right: 10,
+          }}
         >
           {memoizedGrid}
           {memoizedXAxis}
@@ -216,13 +246,6 @@ const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
           {memoizedLine}
         </LineChart>
       </ResponsiveContainer>
-      <div className="text-xs text-white/70 mt-1 text-center">
-        {elevationData.length < coords.length && (
-          <span>
-            Pokazano {elevationData.length} z {coords.length} punktów
-          </span>
-        )}
-      </div>
     </div>
   );
 };

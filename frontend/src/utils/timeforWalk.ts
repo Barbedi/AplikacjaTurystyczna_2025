@@ -14,10 +14,3 @@ export function timeForWalkHours(
 
   return totalMinutes / 60;
 }
-
-export function formatDuration(durationHours: number): string {
-  const totalMinutes = Math.round(durationHours * 60);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return `${hours}h ${minutes}m`;
-}

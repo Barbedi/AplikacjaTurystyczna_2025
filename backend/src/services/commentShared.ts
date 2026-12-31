@@ -1,3 +1,5 @@
+import { z } from "zod";
+import type { commentSchema } from "../validation";
 import db from "../db";
 import { Err, CommentShared } from "../Types";
 
@@ -21,9 +23,6 @@ async function getCommentsBySharedTrailId(sharedTrailId: number) {
 
   const result = await db.query(query, [sharedTrailId]);
 
-  if (result.rowCount === 0) {
-    throw new Err("No comments found for this shared trail", 404);
-  }
 
   return result.rows.map((row) => ({
     id: row.id,
@@ -40,7 +39,9 @@ async function getCommentsBySharedTrailId(sharedTrailId: number) {
   })) as CommentShared[];
 }
 
-async function addComment(comment: CommentShared) {
+async function addComment(
+  comment: z.infer<typeof commentSchema> & { user_id: number },
+) {
   const query = `
     WITH new_comment AS (
       INSERT INTO shared_trail_comments (shared_trail_id, user_id, content, parent_id, created_at)

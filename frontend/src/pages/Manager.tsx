@@ -1,36 +1,56 @@
-import { useState, useEffect, useContext } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
-import DashboardMenu from "../components/Manager/Dashboard/DashboardMenu";
-import MenuBarTop from "../components/Manager/Dashboard/MenuBarTop";
-import AuthContext from "../store/auth-context";
+import { Suspense } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import AppSidebar from "@/components/panel/AppSidebar";
+import PanelBreadcrumb from "@/components/panel/PanelBreadcrumb";
+import ThemeToggle from "@/components/panel/ThemeToggle";
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
+/** Układ panelu: menu z boku, pasek z położeniem i treść. */
 const Manager = () => {
-  const navigate = useNavigate();
-  const { checkAuth } = useContext(AuthContext);
-  const [title, setTitle] = useState<string>("");
-
-  useEffect(() => {
-    checkAuth().then((auth) => {
-      if (!auth) {
-        navigate("/login");
-      }
-    });
-  }, [checkAuth, navigate]);
+  // Planer zajmuje całe miejsce, żeby mapa była jak największa.
+  const isPlanner = /\/(plan|edit)-route/.test(useLocation().pathname);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-grad1 to-grad2">
-      <div className="flex flex-row min-h-screen relative">
-        <div className="relative h-auto min-h-screen border-r-2 border-white">
-          <DashboardMenu title={title} setTitle={setTitle} />
-        </div>
-        <div className="flex-1 flex flex-col">
-          <MenuBarTop />
-          <div className="flex-1 p-4 overflow-x-hidden">
-            <Outlet />
+    <TooltipProvider>
+      <SidebarProvider
+        defaultOpen={!document.cookie.includes("sidebar_state=false")}
+      >
+        <AppSidebar />
+        <SidebarInset className="min-w-0">
+          <div className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background px-4">
+            <SidebarTrigger className="-ml-1" />
+            <PanelBreadcrumb />
+            <div className="ml-auto">
+              <ThemeToggle />
+            </div>
           </div>
-        </div>
-      </div>
-    </div>
+          <div
+            className={
+              isPlanner
+                ? "flex-1"
+                : "mx-auto w-full max-w-6xl flex-1 p-4 md:p-6"
+            }
+          >
+            <Suspense
+              fallback={
+                <div role="status" aria-label="Ładowanie" className="space-y-4">
+                  <Skeleton className="h-10 w-64" />
+                  <Skeleton className="h-40 rounded-xl" />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
   );
 };
 

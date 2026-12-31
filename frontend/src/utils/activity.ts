@@ -1,51 +1,21 @@
 import {
-  faRoute,
-  faMountain,
-  faStar,
-  faShareAlt,
-  faComment,
-  faThumbsUp,
-} from "@fortawesome/free-solid-svg-icons";
+  Heart,
+  LucideIcon,
+  MessageSquare,
+  Mountain,
+  Route,
+  Share2,
+  ThumbsUp,
+} from "lucide-react";
 
-const getActivityMessage = (activity: {
-  action_type: string;
-  target_name: string;
-}) => {
-  switch (activity.action_type) {
-    case "favorite":
-      return `Dodałeś trasę "${activity.target_name}" do ulubionych`;
-    case "like":
-      return `Polubiłeś trasę "${activity.target_name}"`;
-    case "comment":
-      return `Skomentowałeś trasę "${activity.target_name}"`;
-    case "peak":
-      return `Zdobyłeś szczyt "${activity.target_name}"`;
-    case "trail":
-      return `Utworzyłeś trasę "${activity.target_name}"`;
-    case "share":
-      return `Udostępniłeś trasę "${activity.target_name}" publicznie`;
-    default:
-      return `${activity.action_type} "${activity.target_name}"`;
-  }
+const activities: Record<string, { icon: LucideIcon; label: string }> = {
+  favorite: { icon: Heart, label: "Trasa dodana do ulubionych" },
+  like: { icon: ThumbsUp, label: "Polubiona trasa" },
+  comment: { icon: MessageSquare, label: "Komentarz do trasy" },
+  peak: { icon: Mountain, label: "Zdobyty szczyt" },
+  trail: { icon: Route, label: "Nowa trasa" },
+  share: { icon: Share2, label: "Trasa udostępniona społeczności" },
 };
 
-const getActivityIcon = (type: string) => {
-  switch (type) {
-    case "favorite":
-      return faStar;
-    case "comment":
-      return faComment;
-    case "peak":
-      return faMountain;
-    case "share":
-      return faShareAlt;
-    case "like":
-      return faThumbsUp;
-    case "trail":
-      return faRoute;
-    default:
-      return faRoute;
-  }
-};
-
-export { getActivityMessage, getActivityIcon };
+export const getActivity = (type: string) =>
+  activities[type] ?? { icon: Route, label: "Aktywność" };

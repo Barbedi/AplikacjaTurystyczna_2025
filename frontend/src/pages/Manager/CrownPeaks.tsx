@@ -1,45 +1,64 @@
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import PageHeader from "@/components/panel/PageHeader";
+import { Progress } from "@/components/ui/progress";
+import { useStatistics } from "@/hooks/queries";
+
+const crowns = [
+  {
+    key: "kgp",
+    path: "crown-poland",
+    title: "Korona Gór Polski",
+    description: "28 szczytów, po jednym z każdego pasma.",
+    image: "/assets/img/panel/crown-poland.webp",
+  },
+  {
+    key: "kbs",
+    path: "crown-beskid",
+    title: "Korona Beskidu Sądeckiego",
+    description: "Najpiękniejsze szczyty nad Popradem i Dunajcem.",
+    image: "/assets/img/panel/crown-beskid.webp",
+  },
+] as const;
 
 const CrownPeaks = () => {
-  const navigate = useNavigate();
-  return (
-    <div className="flex flex-col lg:flex-row items-center justify-center min-h-[90vh] lg:-mt-7.5 mx-auto gap-6 lg:gap-12 p-4 lg:p-9">
-  <div
-    onClick={() => navigate("crown-poland")}
-    className="bg-white shadow-lg rounded-2xl flex flex-col w-full lg:w-1/3 md:w-1/2 bg-[url('/assets/img/IMG_2341.jpg')] relative bg-cover bg-center bg-no-repeat h-[50vh] sm:h-[60vh] lg:h-[75vh] hover:scale-105 transition-all duration-300 cursor-pointer"
-  >
-    <div className="absolute top-1/4 sm:top-1/3 left-3 right-3 sm:left-5 sm:right-5 p-3 sm:p-5 rounded-2xl bg-accent/50 text-center">
-      <h2 className="text-white text-2xl sm:text-3xl lg:text-4xl font-lora leading-tight">
-        Korona Gór
-        <br />
-        Polski
-      </h2>
-    </div>
-    <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 bg-gradient-to-t from-black to-transparent rounded-b-2xl">
-      <p className="text-white text-sm sm:text-base mt-2 font-lora leading-relaxed">
-        Korona Gór Polski to 28 szczytów i 16 pasm górskich, które zapierają
-        dech w piersiach.
-      </p>
-    </div>
-  </div>
+  const { data: statistics } = useStatistics();
 
-  <div
-    onClick={() => navigate("crown-beskid")}
-    className="bg-white shadow-lg rounded-2xl flex flex-col w-full lg:w-1/3 md:w-1/2 bg-[url('/assets/img/IMG_4048.webp')] relative bg-cover bg-center bg-no-repeat h-[50vh] sm:h-[60vh] lg:h-[75vh] hover:scale-105 transition-all duration-300 cursor-pointer"
-  >
-    <div className="absolute top-1/4 sm:top-1/3 left-3 right-3 sm:left-5 sm:right-5 p-3 sm:p-5 rounded-2xl bg-accent/60">
-      <h2 className="text-white text-xl sm:text-2xl lg:text-4xl font-lora text-center leading-tight">
-        Korona Beskidu Sądeckiego
-      </h2>
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Korony Gór"
+        description="Zdobywaj szczyty i potwierdzaj je zdjęciem z lokalizacją."
+      />
+      <div className="grid gap-5 md:grid-cols-2">
+        {crowns.map(({ key, path, title, description, image }) => {
+          const crown = statistics?.crowns[key];
+          return (
+            <article
+              key={key}
+              className="relative overflow-hidden rounded-xl border bg-card transition-colors hover:border-ring"
+            >
+              <img src={image} alt="" className="h-64 w-full object-cover" />
+              <div className="space-y-3 p-5">
+                <h2 className="font-lora text-xl font-semibold">
+                  <Link
+                    to={path}
+                    className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                  >
+                    {title}
+                  </Link>
+                </h2>
+                <p className="text-muted-foreground">{description}</p>
+                <Progress value={crown?.percent ?? 0} aria-label={title} />
+                <p className="text-sm text-muted-foreground tabular-nums">
+                  Zdobyte: {crown?.visited ?? 0} z {crown?.all ?? "—"}
+                </p>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </div>
-    <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 bg-gradient-to-t from-black to-transparent rounded-b-2xl">
-      <p className="text-white text-sm sm:text-base mt-2 font-lora leading-relaxed">
-        Odkryj ukryte szlaki i zachwycające widoki Korony Beskidu
-        Sądeckiego.
-      </p>
-    </div>
-  </div>
-</div>
   );
 };
+
 export default CrownPeaks;

@@ -1,30 +1,49 @@
-import { faHeart } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import FavouriteTrailPropose from "../../components/Manager/Trail/FavouriteTrailPropose";
+import { Compass, Heart } from "lucide-react";
+import { Link } from "react-router-dom";
+import EmptyState from "@/components/panel/EmptyState";
+import FavouriteButton from "@/components/panel/FavouriteButton";
+import PageHeader from "@/components/panel/PageHeader";
+import QueryView from "@/components/panel/QueryView";
+import TrailCard from "@/components/panel/TrailCard";
+import { Button } from "@/components/ui/button";
+import { useFavouriteTrails } from "@/hooks/queries";
 
-const FavoriteRoutes = () => {
-  return (
-    <div className="flex flex-col max-w-6xl items-center justify-center w-full mx-auto mt-6 gap-y-6">
-      <div className="w-full bg-white/10 backdrop-blur-lg border border-white/20 rounded-2xl p-6 shadow-lg">
-        <div className="flex items-center gap-4 mb-4">
-          <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
-            <FontAwesomeIcon icon={faHeart} className="text-xl text-white" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-bold text-white">
-              Moje ulubione szlaki
-            </h1>
-            <p className="text-gray-300 mt-1">
-              Lista Twoich ulubionych szlaków
-            </p>
-          </div>
+const FavoriteRoutes = () => (
+  <div className="space-y-6">
+    <PageHeader
+      title="Ulubione trasy"
+      description="Szlaki odłożone na kolejne wyjścia."
+    />
+    <QueryView
+      query={useFavouriteTrails()}
+      empty={
+        <EmptyState
+          icon={Heart}
+          title="Nie masz jeszcze ulubionych tras"
+          description="Kliknij serce przy trasie, a znajdziesz ją tutaj."
+        >
+          <Button asChild variant="outline">
+            <Link to="/dashboard/recommended">
+              <Compass /> Zobacz proponowane trasy
+            </Link>
+          </Button>
+        </EmptyState>
+      }
+    >
+      {(trails) => (
+        <div className="space-y-3">
+          {trails.map((trail) => (
+            <TrailCard
+              key={trail.id}
+              trail={trail}
+              to={`/dashboard/favorite-routes/${trail.id}`}
+              actions={<FavouriteButton trailId={trail.id} />}
+            />
+          ))}
         </div>
-      </div>
-      <div className="flex flex-col items-start justify-start w-full">
-        <FavouriteTrailPropose />
-      </div>
-    </div>
-  );
-};
+      )}
+    </QueryView>
+  </div>
+);
 
 export default FavoriteRoutes;

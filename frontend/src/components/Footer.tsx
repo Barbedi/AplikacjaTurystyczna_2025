@@ -1,31 +1,24 @@
 import { Link } from "react-router-dom";
+import ThemeToggle from "./panel/ThemeToggle";
 
-const Footer = () => {
-  return (
-    <footer>
-      <div className=" text-white px-4">
-        <div className="container mx-auto flex flex-col justify-between items-center">
-          <div className="flex space-x-4 md:flex-row flex-col gap-8 mb-4 justify-center items-center">
-            <Link to="/about" className="text-xl hover:underline">
-              Polityka prywatności
-            </Link>
-            <Link to="/contact" className="text-xl hover:underline">
-              Warunki korzystania
-            </Link>
-            <Link to="/privacy" className="text-xl hover:underline">
-              Kontakt
-            </Link>
-          </div>
-          <div className="text-center md:text-left flex flex-col">
-            <p className="text-xl">
-              &copy; {new Date().getFullYear()} HikeUp. Wszystkie prawa
-              zastrzeżone.
-            </p>
-          </div>
-        </div>
+const Footer = () => (
+  <footer className="border-t">
+    <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-4 py-8 text-sm text-muted-foreground md:px-6">
+      <p>&copy; {new Date().getFullYear()} HikeUp</p>
+      <div className="flex items-center gap-6">
+        <Link to="/discover" className="hover:text-foreground hover:underline">
+          Trasy
+        </Link>
+        <Link
+          to="/dashboard/plan-route"
+          className="hover:text-foreground hover:underline"
+        >
+          Planer
+        </Link>
+        <ThemeToggle />
       </div>
-    </footer>
-  );
-};
+    </div>
+  </footer>
+);
 
 export default Footer;

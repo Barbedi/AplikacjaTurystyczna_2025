@@ -1,9 +1,11 @@
 import db from "../db";
 import bcrypt from "bcryptjs";
-import { Err, Users } from "../Types";
+import { z } from "zod";
+import { Err } from "../Types";
+import type { registerSchema } from "../validation";
 
-async function registerClient(user: Users) {
-  const checkQuery = 'SELECT 1 FROM "users" WHERE email = $1';
+async function registerClient(user: z.infer<typeof registerSchema>) {
+  const checkQuery = 'SELECT 1 FROM "users" WHERE lower(email) = lower($1)';
   const checkResult = await db.query(checkQuery, [user.email]);
 
   if ((checkResult.rowCount ?? 0) > 0) {
