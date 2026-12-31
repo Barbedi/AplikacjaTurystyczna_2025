@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCircleUser,
@@ -10,8 +10,7 @@ import {
   faTimes,
   faGear,
 } from "@fortawesome/free-solid-svg-icons";
-import AuthContext from "../../store/auth-context";
-import useGetUsers from "../../hooks/user/useGetUser";
+import useAuth, { refreshSession } from "../../hooks/useAuth";
 import useUpdateUser from "../../hooks/user/useUpdateUser";
 import filesService from "../../services/files.service";
 import { Users, User_Activities, PageData } from "../../assets/Data";
@@ -20,12 +19,10 @@ import UserActivity from "../../components/Manager/User/UserActivity";
 import { useSearchParams } from "react-router-dom";
 
 const MyProfile = () => {
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData, loading } = useGetUsers();
+  const { user: currentUser } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const { updateUserImg, updateUser } = useUpdateUser();
-  const { refreshUserProfile } = useContext(AuthContext);
   const [editMode, setEditMode] = useState(false);
   const [editedUser, setEditedUser] = useState<Users | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -37,21 +34,10 @@ const MyProfile = () => {
   });
 
   useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-
-  const currentUser = usersData?.[0][0];
-
-  useEffect(() => {
     if (currentUser?.profile_image) {
       setPreviewUrl(filesService.getImgUrl(currentUser.profile_image));
     }
-    if (currentUser) {
-      setEditedUser(currentUser);
-    }
-  }, [currentUser]);
+  }, [currentUser?.profile_image]);
 
   useEffect(() => {
     if (currentUser?.id) {
@@ -68,7 +54,7 @@ const MyProfile = () => {
           console.error("Error fetching user activities:", error);
         });
     }
-  }, [currentUser, pageData.page]);
+  }, [currentUser?.id, pageData.page]);
 
   useEffect(() => {
     const currentPage = parseInt(searchParams.get("page") || "1");
@@ -103,21 +89,20 @@ const MyProfile = () => {
       setPreviewUrl(imageUrl);
 
       await updateUserImg(currentUser.id, filename);
-      refreshUserProfile();
+      await refreshSession();
     } catch (err) {
       console.error("Błąd podczas przesyłania pliku:", err);
     }
   };
 
   const handleEditMode = () => {
+    if (!currentUser) return;
+    setEditedUser(currentUser);
     setEditMode(true);
   };
 
   const handleCancelEdit = () => {
     setEditMode(false);
-    if (currentUser) {
-      setEditedUser(currentUser);
-    }
   };
 
   const handleSaveChanges = async () => {
@@ -128,8 +113,7 @@ const MyProfile = () => {
       const message = await updateUser(currentUser.id, editedUser);
       if (message) {
         setEditMode(false);
-        refreshUserProfile();
-        getUserByEmail(user?.email || "");
+        await refreshSession();
       }
     } catch (error) {
       console.error("Error saving profile changes:", error);
@@ -152,7 +136,7 @@ const MyProfile = () => {
 
   return (
     <div className="w-full max-w-6xl mx-auto px-4 md:px-6 mt-4 md:mt-8">
-  {!loading && currentUser && (
+  {currentUser && (
     <div className="">
       <div className="px-4 md:px-6 relative">
         <div className="flex flex-col items-center gap-4 md:gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8">

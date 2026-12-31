@@ -4,31 +4,21 @@ import {
   faTrash,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useState, useContext } from "react";
+import { useEffect, useState } from "react";
 import communitytrailsService from "../../../services/communitytrails.service";
 import { ExtendedCommunityTrails } from "../../../assets/Data";
 import { formatDate } from "../../../utils/format";
 import { useNavigate } from "react-router-dom";
 import filesService from "../../../services/files.service";
 import Modal from "../../Modal";
-import AuthContext from "../../../store/auth-context";
-import useGetUsers from "../../../hooks/user/useGetUser";
+import useAuth from "../../../hooks/useAuth";
 
 const CommunityTrailsList = () => {
   const navigate = useNavigate();
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData } = useGetUsers();
+  const { user: currentUser } = useAuth();
   const [shared, setShared] = useState<ExtendedCommunityTrails[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [openModal, setOpenModal] = useState(false);
-
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-
-  const currentUser = usersData?.[0][0];
 
   useEffect(() => {
     const fetchCommunityTrails = async () => {
@@ -36,7 +26,6 @@ const CommunityTrailsList = () => {
         setIsLoading(true);
         const response = await communitytrailsService.getCommunityTrails();
         setShared(response.data);
-        console.log("Odebrane dane:", response.data);
       } catch (error) {
         console.error("Error fetching community trails:", error);
       } finally {

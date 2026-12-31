@@ -12,7 +12,7 @@ import ExploreRoutes from "../components/ExploreRoutes";
 import Footer from "../components/Footer";
 import { useNavigate } from "react-router-dom";
 import { useContext, useState, useEffect } from "react";
-import AuthContext from "../store/auth-context";
+import useAuth from "../hooks/useAuth";
 import peaksService from "../services/peaks.service";
 import { Peaks } from "../assets/Data";
 import ToastModalContext from "../store/toast-modal-context";
@@ -23,29 +23,15 @@ const Home = () => {
   const [delayedSearchTerm, setDelayedSearchTerm] = useState("");
   const [showResults, setShowResults] = useState(false);
   const [results, setResults] = useState<Peaks[]>([]);
-  const { checkAuth } = useContext(AuthContext);
+  const { user } = useAuth();
   const { createToast } = useContext(ToastModalContext);
-  const handleClickPlanRoute = async () => {
-    const isAuth = await checkAuth();
-    if (isAuth) {
-      navigate("/dashboard/plan-route");
-    } else {
-      navigate("/login");
-    }
-  };
+  const handleClickPlanRoute = () => navigate("/dashboard/plan-route");
 
   const clearForm = () => {
     setSearchTerm("");
     setResults([]);
     setShowResults(false);
   };
-
-  // const selectPeak = (peak: Peaks) => {
-  //   console.log("Selected peak:", peak);
-
-  //   setSearchTerm(peak.name);
-  //   setShowResults(false);
-  // };
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -79,11 +65,10 @@ const Home = () => {
   }, [delayedSearchTerm]);
 
 
-  const handleSelectedPeak = async (peak: Peaks) => {
+  const handleSelectedPeak = (peak: Peaks) => {
     setSearchTerm(peak.name);
     setShowResults(false);
-    const isAuth = await checkAuth();
-    if (isAuth) {
+    if (user) {
       navigate(`/dashboard/my-peaks/${peak.id}`, {
         state: { peak },
       });

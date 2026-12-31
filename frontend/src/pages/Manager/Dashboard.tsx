@@ -1,22 +1,11 @@
-import { useEffect, useContext } from "react";
 import { useNavigate } from "react-router-dom";
-import AuthContext from "../../store/auth-context";
 import WeatherWidget from "../../components/Manager/Dashboard/WeatherWidget";
 import MapPlanner from "../../components/Manager/Map/MapPlanner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faParking, faTree } from "@fortawesome/free-solid-svg-icons";
 
 const Dashboard = () => {
-  const { checkAuth } = useContext(AuthContext);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    checkAuth().then((isAuth) => {
-      if (!isAuth) {
-        navigate("/login");
-      }
-    });
-  }, [checkAuth, navigate]);
 
   return (
     <div className="w-full min-h-screen flex flex-col items-center mt-4 px-4">

@@ -1,43 +1,24 @@
-import { useContext, useEffect, useState } from "react";
 import TrailPropose from "../../components/Manager/Trail/TrailPropose";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faMapLocationDot } from "@fortawesome/free-solid-svg-icons";
-import AuthContext from "../../store/auth-context";
-import useGetUsers from "../../hooks/user/useGetUser";
+import useAuth from "../../hooks/useAuth";
 import { experienceMap, fitnessMap, getAllowedTrailLevels } from "../../utils/proposeTrail";
 import { difficultyLabels } from "../../utils/proposeTrail";
 
 const Recommended = () => {
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData } = useGetUsers();
-  const [userLevelLabel, setUserLevelLabel] = useState<string>("");
+  const { user: currentUser } = useAuth();
 
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-
-  useEffect(() => {
-    const currentUser = usersData?.[0][0];
-    if (currentUser) {
-      if (!currentUser.level_of_experience || !currentUser.fitness_level) {
-        setUserLevelLabel("Uzupełnij profil !!");
-        return;
-      }
-      
-      const exp = experienceMap[currentUser.level_of_experience ?? "beginner"];
-      const fit = fitnessMap[currentUser.fitness_level ?? "beginner"];
-      const [minDiff, maxDiff] = getAllowedTrailLevels(exp, fit);
-      if (minDiff === maxDiff) {
-        setUserLevelLabel(difficultyLabels[minDiff]);
-      } else {
-        setUserLevelLabel(`${difficultyLabels[minDiff]} – ${difficultyLabels[maxDiff]}`);
-      }
-    } else {
-      setUserLevelLabel("Uzupełnij profil");
-    }
-  }, [usersData]);
+  let userLevelLabel = "Uzupełnij profil";
+  if (currentUser?.level_of_experience && currentUser.fitness_level) {
+    const [minDiff, maxDiff] = getAllowedTrailLevels(
+      experienceMap[currentUser.level_of_experience],
+      fitnessMap[currentUser.fitness_level],
+    );
+    userLevelLabel =
+      minDiff === maxDiff
+        ? difficultyLabels[minDiff]
+        : `${difficultyLabels[minDiff]} – ${difficultyLabels[maxDiff]}`;
+  }
 
   return (
     <div className="flex flex-col max-w-6xl items-center justify-center w-full mx-auto mt-6 gap-y-6">

@@ -17,7 +17,7 @@ import {
   faTriangleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
 import { useNavigate } from "react-router-dom";
-import AuthContext from "../store/auth-context";
+import useAuth from "../hooks/useAuth";
 import filesService from "../services/files.service";
 import ToastModalContext from "../store/toast-modal-context";
 
@@ -42,7 +42,7 @@ const emptyTrail: ExtendedTrail = {
 };
 
 const TrailsPublic = () => {
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<"info" | "map" | "photos">("map");
   const navigate = useNavigate();
   const [trail, setTrail] = useState<ExtendedTrail>(emptyTrail);

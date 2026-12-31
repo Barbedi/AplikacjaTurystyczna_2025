@@ -9,27 +9,17 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import statisticsService from "../../services/statistics.service";
-import { useEffect, useState, useContext } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Statistics } from "../../assets/Data";
 import InfoCard from "../../components/Manager/Statistic/InfoCard";
-import AuthContext from "../../store/auth-context";
-import useGetUsers from "../../hooks/user/useGetUser";
+import useAuth from "../../hooks/useAuth";
 
 const Statistics = () => {
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData } = useGetUsers();
+  const { user: currentUser } = useAuth();
   const [statistics, setStatistics] = useState<Statistics | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-
-  const currentUser = usersData?.[0][0];
-
-  const fetchStatistics = async () => {
+  const fetchStatistics = useCallback(async () => {
     if (!currentUser?.id) return;
 
     setError(null);
@@ -41,29 +31,11 @@ const Statistics = () => {
       console.error("Failed to fetch statistics:", error);
       setError("Nie udało się załadować statystyk. Spróbuj ponownie.");
     }
-  };
+  }, [currentUser?.id]);
 
   useEffect(() => {
-    const loadStatistics = async () => {
-      if (!currentUser?.id) return;
-
-      setError(null);
-
-      try {
-        const data = await statisticsService.getStatisticsForUser(
-          currentUser.id,
-        );
-        setStatistics(data);
-      } catch (error) {
-        console.error("Failed to fetch statistics:", error);
-        setError("Nie udało się załadować statystyk. Spróbuj ponownie.");
-      }
-    };
-
-    if (currentUser?.id) {
-      loadStatistics();
-    }
-  }, [currentUser?.id]);
+    fetchStatistics();
+  }, [fetchStatistics]);
 
   return (
     <div className="w-full max-w-6xl px-4 md:px-6 mx-auto">

@@ -1,8 +1,8 @@
-import { useContext, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ExtendedTrail } from "../../../assets/Data";
 import filesService from "../../../services/files.service";
 import trailsService from "../../../services/trails.service";
-import AuthContext from "../../../store/auth-context";
+import useAuth from "../../../hooks/useAuth";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faImage, faTrash } from "@fortawesome/free-solid-svg-icons";
 
@@ -14,7 +14,7 @@ interface GallerySectionProps {
 const GallerySection = ({ trail, onPhotosUpdated }: GallerySectionProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
 
   // Zdjęcia zmienia tylko autor trasy albo admin (tak samo pilnuje tego serwer).
   const canEdit =

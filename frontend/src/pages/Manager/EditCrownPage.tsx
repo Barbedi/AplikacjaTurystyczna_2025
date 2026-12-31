@@ -1,5 +1,5 @@
 import { useParams, useLocation } from "react-router-dom";
-import { useState, useEffect, useContext } from "react";
+import { useState, useEffect } from "react";
 import { Peaks } from "../../assets/Data";
 import peaksService from "../../services/peaks.service";
 import userpeaksService from "../../services/userpeaks.service";
@@ -8,8 +8,7 @@ import MapTrails from "../../components/Manager/Map/MapTrails";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faStar, faMountainSun } from "@fortawesome/free-solid-svg-icons";
 import { formatDate } from "../../utils/format";
-import useGetUsers from "../../hooks/user/useGetUser";
-import AuthContext from "../../store/auth-context";
+import useAuth from "../../hooks/useAuth";
 
 const emptyPeak: Peaks = {
   id: 0,
@@ -39,21 +38,13 @@ const EditCrownPage = () => {
     distance?: number;
     error?: string;
   } | null>(null);
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData } = useGetUsers();
+  const { user: currentUser } = useAuth();
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const pathname = location.pathname;
 
   const isCrownPeak = pathname.includes("/crown-peaks/");
   const isMyPeak = pathname.includes("/my-peaks/");
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-
-  const currentUser = usersData?.[0][0];
   useEffect(() => {
     const fetchMyPeak = async () => {
       if (!currentUser?.id || !id) return;
@@ -117,7 +108,6 @@ const EditCrownPage = () => {
                 parseInt(id),
               );
 
-              console.log("Wynik weryfikacji:", verifyResult.data);
               await userpeaksService.updateUserPeakVerification(
                 currentUser.id,
                 parseInt(id),

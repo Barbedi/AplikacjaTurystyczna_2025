@@ -1,8 +1,8 @@
-import type { Users } from "../assets/Data";
+import type { NewUser } from "../assets/Data";
 import http from "../http-common";
 
 class RejestracjaService {
-  create = (data: Users) => {
+  create = (data: NewUser) => {
     return http.post("/register", data);
   };
 }

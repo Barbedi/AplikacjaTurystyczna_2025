@@ -1,4 +1,5 @@
 import { AxiosResponse } from "axios";
+import { API_URL } from "../config";
 import http from "../http-common";
 
 class FilesService {
@@ -60,15 +61,15 @@ class FilesService {
     });
 
   getImgUrl = (path: string) => {
-    return `${http.defaults.baseURL}files/${path}`;
+    return `${API_URL}/files/${path}`;
   };
 
   getPeakImgUrl = (path: string) => {
-    return `${http.defaults.baseURL}files/peaks/${path}`;
+    return `${API_URL}/files/peaks/${path}`;
   };
 
   getTrailImgUrl = (path: string) => {
-    return `${http.defaults.baseURL}files/trails/${path}`;
+    return `${API_URL}/files/trails/${path}`;
   };
 }
 

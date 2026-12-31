@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import trailsService from "../../../services/trails.service";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -10,14 +10,12 @@ import { PageData, Trails } from "../../../assets/Data";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Pagination from "../../Pagination";
 import favouriteTrailsService from "../../../services/favouriteTrails.service";
-import useGetUsers from "../../../hooks/user/useGetUser";
-import AuthContext from "../../../store/auth-context";
+import useAuth from "../../../hooks/useAuth";
 import { experienceMap, fitnessMap,getAllowedTrailLevels,mapDifficultyToNumber } from "../../../utils/proposeTrail";
 
 const TrailPropose = () => {
   const navigate = useNavigate();
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData } = useGetUsers();
+  const { user: currentUser } = useAuth();
   const [trails, setTrails] = useState<Trails[]>([]);
   const [allTrails, setAllTrails] = useState<Trails[]>([]);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -28,14 +26,6 @@ const TrailPropose = () => {
   });
 
   const TRAILS_PER_PAGE = 5;
-
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-
-  const currentUser = usersData?.[0][0];
 
   const fetchFavoriteTrails = useCallback(async () => {
     try {

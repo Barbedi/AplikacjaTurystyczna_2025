@@ -1,9 +1,8 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCrown } from "@fortawesome/free-solid-svg-icons";
 import userpeaksService from "../../../services/userpeaks.service";
-import { useState, useEffect, useContext } from "react";
-import useGetUsers from "../../../hooks/user/useGetUser";
-import AuthContext from "../../../store/auth-context";
+import { useState, useEffect } from "react";
+import useAuth from "../../../hooks/useAuth";
 import { PageData, UserPeak } from "../../../assets/Data";
 import { formatDate } from "../../../utils/format";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -11,23 +10,14 @@ import Pagination from "../../Pagination";
 
 const MyPeaksUser = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user } = useContext(AuthContext);
   const [myPeaks, setMyPeaks] = useState<UserPeak[]>([]);
   const [loading, setLoading] = useState(true);
-  const { getUserByEmail, usersData } = useGetUsers();
+  const { user: currentUser } = useAuth();
   const navigate = useNavigate();
   const [pageData, setPageData] = useState<PageData>({
     page: parseInt(searchParams.get("page") || "1"),
     pages: 1,
   });
-
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-
-  const currentUser = usersData?.[0][0];
 
   useEffect(() => {
     const fetchMyPeaks = async () => {

@@ -9,12 +9,12 @@ import {
   faCircleCheck,
 } from "@fortawesome/free-solid-svg-icons";
 import React, { useContext, useState } from "react";
+import { refreshSession } from "../hooks/useAuth";
 import logowanieService from "../services/logowanie.service";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import ToastModalContext from "../store/toast-modal-context";
 
 const Login = () => {
-  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { createToast } =useContext(ToastModalContext);
@@ -25,11 +25,6 @@ const Login = () => {
 
   const passwordInputHandler = (ev: React.ChangeEvent<HTMLInputElement>) => {
     setPassword(ev.target.value);
-  };
-
-  const resetForm = () => {
-    setEmail("");
-    setPassword("");
   };
 
   const submitHandler = async (ev: React.FormEvent<HTMLFormElement>) => {
@@ -47,14 +42,14 @@ const Login = () => {
       const response = await logowanieService.create({ email, password });
 
       if (response.status === 200) {
-        navigate("/");
+        // GuestRoute przenosi zalogowanego na właściwą stronę.
+        if (!(await refreshSession())) throw new Error("Brak sesji");
         createToast({
           message: "Zalogowano pomyślnie",
           icon: faCircleCheck,
           type: "primary",
           timeout: 5000,
         });
-        resetForm();
       }
     } catch (error: unknown) {
       console.error("Błąd podczas logowania:", error);
@@ -92,12 +87,12 @@ const Login = () => {
 
   return (
     <div className="relative w-full h-screen bg-[url('/assets/img/IMG_4048.webp')] bg-cover bg-center overflow-hidden">
-      <a
-        href="/"
+      <Link
+        to="/"
         className="absolute top-5 left-5 text-white text-2xl flex items-center hover:underline z-20"
       >
         <FontAwesomeIcon icon={faCircleArrowLeft} className="mr-2" />
-      </a>
+      </Link>
 
       <div className="flex h-full z-10">
         <div className="hidden sm:flex flex-1 items-end px-6 sm:px-12 pb-[16vh] text-white">
@@ -160,12 +155,12 @@ const Login = () => {
                     className="absolute group-hover:translate-x-2 right-6 top-1/2 -translate-y-1/2 duration-300 transition-all"
                   />
                 </button>
-                <a
-                  href="/register"
+                <Link
+                  to="/register"
                   className="flex-1 px-6 py-3 rounded-lg  text-white hover:bg-white hover:text-blue-500 transition duration-300 text-base font-medium flex items-center justify-center"
                 >
                   Zarejestruj się
-                </a>
+                </Link>
               </div>
             </form>
           </div>

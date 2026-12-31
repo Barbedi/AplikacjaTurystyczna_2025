@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { getErrorMessage } from "../utils/getErrorMessage";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -114,12 +115,12 @@ const Register = () => {
 
   return (
     <div className="relative w-full h-screen bg-[url('/assets/img/IMG_4048.webp')] bg-cover bg-center overflow-hidden">
-      <a
-        href="/"
+      <Link
+        to="/"
         className="absolute top-5 left-5 text-white text-2xl flex items-center hover:underline z-20"
       >
         <FontAwesomeIcon icon={faCircleArrowLeft} className="mr-2" />
-      </a>
+      </Link>
       <div className="flex h-full z-10">
         <div className="hidden sm:flex flex-1 items-end px-6 sm:px-12 pb-[16vh] text-white">
           <div className="max-w-2xl break-words leading-relaxed">
@@ -213,12 +214,12 @@ const Register = () => {
                     className="absolute group-hover:translate-x-2 right-6 top-1/2 -translate-y-1/2 duration-300 transition-all"
                   />
                 </button>
-                <a
-                  href="/login"
+                <Link
+                  to="/login"
                   className="flex-1 px-6 py-3 rounded-lg  text-white hover:bg-white hover:text-blue-500 transition duration-300 text-base font-medium flex items-center justify-center"
                 >
                   Zaloguj się
-                </a>
+                </Link>
               </div>
             </form>
           </div>

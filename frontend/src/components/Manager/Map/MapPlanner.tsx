@@ -7,15 +7,21 @@ import {
   Tooltip,
   GeoJSON,
 } from "react-leaflet";
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useContext, useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Shelters, Peaks, RoutePoint, Trails } from "../../../assets/Data";
+import { MAP_ATTRIBUTION, MAP_TILES_URL } from "../../../config";
+import { RoutePoint, Trails } from "../../../assets/Data";
 import SheltersMap from "./PopupShelters";
 import PlannerDashboard from "./PlannerDashboard";
 import PeaksMap from "./PopupPeaks";
 import ZoomHandler from "./ZoomHandler";
+import type { GeoJsonObject } from "geojson";
+import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
+import { usePeaks, useRoute, useShelters } from "../../../hooks/useMapData";
+import ToastModalContext from "../../../store/toast-modal-context";
+import { getErrorMessage } from "../../../utils/getErrorMessage";
 import trailsService from "../../../services/trails.service";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -80,15 +86,20 @@ const MapPlanner = () => {
 
   const [points, setPoints] = useState<RoutePoint[]>([]);
   const [hoveredPoint, setHoveredPoint] = useState<number | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [routeGeoJson, setRouteGeoJson] = useState<any>(null);
-  const [shelters, setShelters] = useState<Shelters[]>([]);
+  const { data: shelters = [] } = useShelters();
   const [hoverPoint, setHoverPoint] = useState<[number, number] | null>(null);
-  const [peaks, setPeaks] = useState<Peaks[]>([]);
+  const { data: peaks = [] } = usePeaks();
   const [currentZoom, setCurrentZoom] = useState<number>(12);
   const [routeType, setRouteType] = useState<
     "one-way" | "loop" | "back-and-forth"
   >("one-way");
+  const { createToast } = useContext(ToastModalContext);
+  const {
+    data: route = null,
+    error: routeError,
+    isPlaceholderData: isRouteLoading,
+    dataUpdatedAt: routeUpdatedAt,
+  } = useRoute(points, routeType);
   const [editingTrail, setEditingTrail] = useState<Trails | null>(null);
   const [, setIsLoadingTrail] = useState<boolean>(false);
   const [isDashboardVisible, setDashboardVisible] = useState(true);
@@ -137,57 +148,13 @@ const MapPlanner = () => {
   }, [trailId]);
 
   useEffect(() => {
-    fetch("http://158.180.33.62:6868/shelters")
-      .then((res) => res.json())
-      .then((json) => setShelters(json.data))
-      .catch(console.error);
-  }, []);
-
-  useEffect(() => {
-    fetch("http://158.180.33.62:6868/peaks")
-      .then((res) => res.json())
-      .then((json) => setPeaks(json.data))
-      .catch(console.error);
-  }, []);
-
-  useEffect(() => {
-    if (points.length < 2) {
-      setRouteGeoJson(null);
-      return;
-    }
-
-    const pointsPayload = points.map((point) => ({
-      lat: point.coordinates[0],
-      lng: point.coordinates[1],
-    }));
-
-    const fetchLocalRoute = async () => {
-      try {
-        console.log("Sending route request:", {
-          pointsCount: pointsPayload.length,
-          routeType,
-        });
-        const res = await fetch("http://158.180.33.62:6868/routing/local", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ points: pointsPayload, routeType }),
-        });
-        if (!res.ok) {
-          console.error("Błąd w odpowiedzi backendu:", res.status);
-          setRouteGeoJson(null);
-          return;
-        }
-        const data = await res.json();
-        console.log("Received route data:", data.features?.[0]?.properties);
-        setRouteGeoJson(data);
-      } catch (error) {
-        console.error("Błąd fetch:", error);
-        setRouteGeoJson(null);
-      }
-    };
-
-    fetchLocalRoute();
-  }, [points, routeType]);
+    if (!routeError) return;
+    createToast({
+      message: getErrorMessage(routeError, "Nie udało się wyznaczyć trasy"),
+      icon: faTriangleExclamation,
+      type: "warning",
+    });
+  }, [routeError, createToast]);
 
   const addPoint = useCallback(
     (newPoint: [number, number]) =>
@@ -377,8 +344,8 @@ const MapPlanner = () => {
         <LayersControl position="topright">
           <BaseLayer checked name="MapTiler Outdoor">
             <TileLayer
-              url="https://api.maptiler.com/maps/outdoor-v2/{z}/{x}/{y}.png?key=DdJo20VMMy7tFRXLTfO6"
-              attribution='&copy; <a href="https://www.maptiler.com/">MapTiler</a>'
+              url={MAP_TILES_URL}
+              attribution={MAP_ATTRIBUTION}
               tileSize={512}
               zoomOffset={-1}
             />
@@ -409,10 +376,10 @@ const MapPlanner = () => {
         />
         {pointMarkers}
 
-        {routeGeoJson && (
+        {route && (
           <GeoJSON
-            key={JSON.stringify(routeGeoJson)}
-            data={routeGeoJson}
+            key={routeUpdatedAt}
+            data={route as GeoJsonObject}
             style={routeStyle}
           />
         )}
@@ -423,7 +390,8 @@ const MapPlanner = () => {
       <PlannerDashboard
         visible={isDashboardVisible && points.length >= 2}
         points={points}
-        route={routeGeoJson}
+        route={route}
+        isRouteLoading={isRouteLoading}
         editingTrail={editingTrail}
         isEditing={!!trailId}
         onHoverPoint={handleHoverPoint}

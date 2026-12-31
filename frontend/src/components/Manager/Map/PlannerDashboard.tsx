@@ -24,8 +24,7 @@ import {
 } from "../../../assets/Data";
 import ElevationProfile from "../ElevationProfile";
 import TrailsService from "../../../services/trails.service";
-import AuthContext from "../../../store/auth-context";
-import useGetUsers from "../../../hooks/user/useGetUser";
+import useAuth from "../../../hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { timeForWalkHours, formatDuration } from "../../../utils/timeforWalk";
 import { calculateElevationGainAndLoss } from "../../../utils/elevation";
@@ -38,6 +37,7 @@ interface PlannerDashboardProps {
   visible: boolean;
   points: RoutePoint[];
   route: RouteTrail | null;
+  isRouteLoading?: boolean;
   editingTrail?: Trails | null;
   isEditing?: boolean;
   onHoverPoint?: (lat: number, lng: number) => void;
@@ -53,6 +53,7 @@ const PlannerDashboard: React.FC<PlannerDashboardProps> = ({
   visible,
   points,
   route,
+  isRouteLoading = false,
   editingTrail,
   isEditing = false,
   onHoverPoint,
@@ -69,19 +70,13 @@ const PlannerDashboard: React.FC<PlannerDashboardProps> = ({
   const [routeType, setRouteType] = useState<RouteType>("one-way");
   const [region, setRegion] = useState<Region>("Tatry");
   const [name, setName] = useState("");
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData } = useGetUsers();
+  const { user: currentUser } = useAuth();
   const [features, setFeatures] = useState([]);
   const [trailDifficulty, setTrailDifficulty] = useState<string | null>(null);
   const [selectedTrailFeatures, setSelectedTrailFeatures] = useState<number[]>(
     [],
   );
   const { createToast } = useContext(ToastModalContext);
-
-  useEffect(() => {
-    if (!user?.email) return;
-    getUserByEmail(user.email);
-  }, [user?.email, getUserByEmail]);
 
   useEffect(() => {
     FeaturesListService.getAll().then((res) => setFeatures(res.data.data));
@@ -101,8 +96,6 @@ const PlannerDashboard: React.FC<PlannerDashboardProps> = ({
     setTrailDifficulty(difficulty);
     setSelectedTrailFeatures(selectedFeatures.map(Number));
   };
-  const currentUser = usersData?.[0][0];
-
   const calculateRouteData = useCallback((route: RouteTrail | null) => {
     if (!route) return null;
 
@@ -188,7 +181,14 @@ const PlannerDashboard: React.FC<PlannerDashboardProps> = ({
   );
 
   const handleSaveTrail = useCallback(async () => {
-    if (!routeData) return;
+    if (!routeData || isRouteLoading) {
+      createToast({
+        message: "Poczekaj na wyznaczenie trasy",
+        icon: faCircleExclamation,
+        type: "warning",
+      });
+      return;
+    }
 
     const trailData = {
       id: editingTrail?.id || 0,
@@ -226,13 +226,16 @@ const PlannerDashboard: React.FC<PlannerDashboardProps> = ({
       if (isEditing && editingTrail?.id) {
         res = await TrailsService.updateTrail(editingTrail.id, trailData);
 
-        try {
-          await FeaturesListService.updateTrailFeatures(
-            editingTrail.id,
-            selectedTrailFeatures,
-          );
-        } catch (featuresError) {
-          console.error("Błąd aktualizacji cech trasy:", featuresError);
+        // Cechy zapisujemy tylko po zmianie, inaczej edycja kasowałaby stare.
+        if (trailDifficulty) {
+          try {
+            await FeaturesListService.updateTrailFeatures(
+              editingTrail.id,
+              selectedTrailFeatures,
+            );
+          } catch (featuresError) {
+            console.error("Błąd aktualizacji cech trasy:", featuresError);
+          }
         }
 
         createToast({
@@ -279,6 +282,7 @@ const PlannerDashboard: React.FC<PlannerDashboardProps> = ({
   }, [
     onCloseDashboard,
     routeData,
+    isRouteLoading,
     editingTrail,
     name,
     region,

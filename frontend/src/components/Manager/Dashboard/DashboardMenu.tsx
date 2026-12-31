@@ -1,6 +1,5 @@
-import AuthContext from "../../../store/auth-context";
-import { useContext, useEffect, useState } from "react";
-import { useNavigate, Link, NavLink } from "react-router-dom";
+import { useState } from "react";
+import { Link, NavLink } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faChevronRight,
@@ -20,7 +19,8 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import PermMediaIcon from "@mui/icons-material/PermMedia";
 import RateReviewIcon from "@mui/icons-material/RateReview";
 import filesService from "../../../services/files.service";
-import useGetUsers from "../../../hooks/user/useGetUser";
+import useAuth from "../../../hooks/useAuth";
+import useLogout from "../../../hooks/useLogout";
 
 interface DashboardMenuProps {
   title?: string;
@@ -28,44 +28,12 @@ interface DashboardMenuProps {
 }
 
 const DashboardMenu: React.FC<DashboardMenuProps> = () => {
-  const { checkAuth, user, logout, profileRefreshKey } =
-    useContext(AuthContext);
-  const { getUserByEmail, usersData } = useGetUsers();
-  const [profileImgUrl, setProfileImgUrl] = useState<string | null>(null);
-
-  const navigate = useNavigate();
-  const [, setLoading] = useState(true);
+  const { user } = useAuth();
+  const logout = useLogout();
+  const profileImgUrl = user?.profile_image
+    ? filesService.getImgUrl(user.profile_image)
+    : null;
   const [isOpen, setIsOpen] = useState(true);
-
-  useEffect(() => {
-    checkAuth().then((isAuth) => {
-      console.log("Zalogowany?", isAuth);
-      if (!isAuth) {
-        navigate("/login");
-      }
-      setLoading(false);
-    });
-  }, [checkAuth, navigate]);
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail, profileRefreshKey]);
-
-  useEffect(() => {
-    const currentUser = usersData?.[0][0];
-    if (currentUser?.profile_image) {
-      setProfileImgUrl(filesService.getImgUrl(currentUser.profile_image));
-    }
-  }, [usersData]);
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (error) {
-      console.error("Logout failed:", error);
-    }
-  };
 
   return (
     <div
@@ -329,10 +297,7 @@ const DashboardMenu: React.FC<DashboardMenuProps> = () => {
             </div>
           </NavLink>
           <button
-            onClick={async () => {
-              await handleLogout();
-              navigate("/");
-            }}
+            onClick={logout}
             className="text-white md:text-sm 2xl:text-lg font-lora py-2 px-4 text-left rounded-2xl hover:bg-white/10 hover:backdrop-blur-lg transition duration-300"
           >
             <div

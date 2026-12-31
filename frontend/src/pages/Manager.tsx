@@ -1,21 +1,11 @@
-import { useState, useEffect, useContext } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Suspense, useState } from "react";
+import { Outlet } from "react-router-dom";
 import DashboardMenu from "../components/Manager/Dashboard/DashboardMenu";
+import PageMessage from "../components/PageMessage";
 import MenuBarTop from "../components/Manager/Dashboard/MenuBarTop";
-import AuthContext from "../store/auth-context";
 
 const Manager = () => {
-  const navigate = useNavigate();
-  const { checkAuth } = useContext(AuthContext);
   const [title, setTitle] = useState<string>("");
-
-  useEffect(() => {
-    checkAuth().then((auth) => {
-      if (!auth) {
-        navigate("/login");
-      }
-    });
-  }, [checkAuth, navigate]);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-grad1 to-grad2">
@@ -26,7 +16,9 @@ const Manager = () => {
         <div className="flex-1 flex flex-col">
           <MenuBarTop />
           <div className="flex-1 p-4 overflow-x-hidden">
-            <Outlet />
+            <Suspense fallback={<PageMessage>Ładowanie...</PageMessage>}>
+              <Outlet />
+            </Suspense>
           </div>
         </div>
       </div>

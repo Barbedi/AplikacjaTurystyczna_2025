@@ -1,4 +1,4 @@
-import { useEffect, useState, useContext } from "react";
+import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChevronRight, faMountain } from "@fortawesome/free-solid-svg-icons";
 import VerifiedIcon from "@mui/icons-material/Verified";
@@ -6,8 +6,7 @@ import { Peaks, PageData } from "../../../assets/Data";
 import Pagination from "../../Pagination";
 import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import userpeaksService from "../../../services/userpeaks.service";
-import AuthContext from "../../../store/auth-context";
-import useGetUsers from "../../../hooks/user/useGetUser";
+import useAuth from "../../../hooks/useAuth";
 
 interface PeakItemProps {
   fetchPeaks: (page?: number) => Promise<{
@@ -25,20 +24,11 @@ const PeakItem = ({ fetchPeaks }: PeakItemProps) => {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData } = useGetUsers();
+  const { user: currentUser } = useAuth();
   const [pageData, setPageData] = useState<PageData>({
     page: parseInt(searchParams.get("page") || "1"),
     pages: 1,
   });
-
-  const currentUser = usersData?.[0][0];
-
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
 
   useEffect(() => {
     if (!currentUser?.id) return;

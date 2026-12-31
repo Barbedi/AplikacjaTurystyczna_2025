@@ -11,8 +11,7 @@ import { useState, useEffect, useRef, useContext,useCallback } from "react";
 import peaksService from "../../../services/peaks.service";
 import userpeaksService from "../../../services/userpeaks.service";
 import { Peaks } from "../../../assets/Data";
-import AuthContext from "../../../store/auth-context";
-import useGetUsers from "../../../hooks/user/useGetUser";
+import useAuth from "../../../hooks/useAuth";
 import filesService from "../../../services/files.service";
 import ToastModalContext from "../../../store/toast-modal-context";
 
@@ -22,9 +21,8 @@ const MyPeaksAdd = () => {
   const [results, setResults] = useState<Peaks[]>([]);
   const [delayedSearchTerm, setDelayedSearchTerm] = useState("");
   const [showResults, setShowResults] = useState(false);
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData } = useGetUsers();
-  const [userId, setUserId] = useState<number | null>(null);
+  const { user: currentUser } = useAuth();
+  const userId = currentUser?.id;
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [selectedFileName, setSelectedFileName] = useState<string>("");
   const [region, setRegion] = useState<string>("Tatry");
@@ -39,19 +37,6 @@ const MyPeaksAdd = () => {
     description: "",
     photo_url: "",
   });
-
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-
-  useEffect(() => {
-    const currentUser = usersData?.[0][0];
-    if (currentUser?.id) {
-      setUserId(currentUser.id);
-    }
-  }, [usersData]);
 
   const searchRef = useRef<HTMLDivElement>(null);
 

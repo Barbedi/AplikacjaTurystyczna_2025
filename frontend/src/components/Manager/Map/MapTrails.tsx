@@ -9,6 +9,7 @@ import {
 import { useState, useEffect, useMemo } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { MAP_ATTRIBUTION, MAP_TILES_URL } from "../../../config";
 import { TrailPoint, Trails } from "../../../assets/Data";
 import ZoomHandler from "./ZoomHandler";
 
@@ -195,8 +196,8 @@ const MapTrails = ({ trail, hoverPoint, trailPoints }: MapTrailsProps) => {
         <LayersControl position="topright">
           <BaseLayer checked name="MapTiler Outdoor">
             <TileLayer
-              url="https://api.maptiler.com/maps/outdoor-v2/{z}/{x}/{y}.png?key=DdJo20VMMy7tFRXLTfO6"
-              attribution='&copy; <a href="https://www.maptiler.com/">MapTiler</a>'
+              url={MAP_TILES_URL}
+              attribution={MAP_ATTRIBUTION}
               tileSize={512}
               zoomOffset={-1}
             />

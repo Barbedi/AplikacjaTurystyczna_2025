@@ -1,8 +1,7 @@
 import commentSharedService from "../../../services/commentShared.service";
 import { CommentShared } from "../../../assets/Data";
-import { useEffect, useState, useContext } from "react";
-import useGetUsers from "../../../hooks/user/useGetUser";
-import AuthContext from "../../../store/auth-context";
+import { useEffect, useState } from "react";
+import useAuth from "../../../hooks/useAuth";
 import filesService from "../../../services/files.service";
 import { timeAgo } from "../../../utils/format";
 
@@ -11,17 +10,10 @@ interface CommentSectionProps {
 }
 
 const CommentSection = ({ sharedTrailId }: CommentSectionProps) => {
-  const { getUserByEmail, usersData } = useGetUsers();
+  const { user: currentUser } = useAuth();
   const [visibleCount, setVisibleCount] = useState(2);
-  const { user } = useContext(AuthContext);
   const [comments, setComments] = useState<CommentShared[]>([]);
   const [newComment, setNewComment] = useState<string>("");
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-  const currentUser = usersData?.[0][0];
   const currentUserAvatarUrl = currentUser?.profile_image || "";
 
   useEffect(() => {

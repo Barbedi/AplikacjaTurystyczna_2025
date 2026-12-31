@@ -20,8 +20,7 @@ import {
   faCircleCheck,
 } from "@fortawesome/free-solid-svg-icons";
 import Modal from "../../components/Modal";
-import useGetUsers from "../../hooks/user/useGetUser";
-import AuthContext from "../../store/auth-context";
+import useAuth from "../../hooks/useAuth";
 import ElevationSection from "../../components/Manager/Trail/ElevationSection";
 import GallerySection from "../../components/Manager/Trail/GallerySection";
 import ReviewSection from "../../components/Manager/Trail/ReviewSection";
@@ -61,11 +60,9 @@ const EditTrailPage = () => {
   const [reviewText, setReviewText] = useState("");
   const [rating, setRating] = useState(0);
   const [hoveredStar, setHoveredStar] = useState<number>(0);
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData } = useGetUsers();
+  const { user: currentUser } = useAuth();
   const { id } = useParams<{ id: string }>();
 
-  const currentUser = usersData?.[0][0];
   const descriptionInputHandler = (
     ev: React.ChangeEvent<HTMLTextAreaElement>,
   ) => {
@@ -126,12 +123,6 @@ const EditTrailPage = () => {
       console.error("Error sharing trail:", error);
     }
   };
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-
   const handleAddReview = async () => {
     if (!currentUser?.id || !id || !reviewText.trim() || rating === 0) {
       createToast({

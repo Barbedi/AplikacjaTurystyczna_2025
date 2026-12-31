@@ -37,12 +37,8 @@ const EditCrownPage = () => {
       if (!id) return;
 
       try {
-        console.log("Debug - Fetching photos for peak:", id);
-        
         const response = await peaksService.getPeakPhotos(id);
         const photosData = response.data.data || response.data;
-
-        console.log("Debug - Photos response:", photosData);
 
         setPeakPhotos(photosData);
         

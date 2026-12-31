@@ -1,9 +1,8 @@
-import { useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faStar, faTrash, faXmark } from "@fortawesome/free-solid-svg-icons"; // Dodaj faXmark
 import reviewService from "../../../services/review.service";
-import AuthContext from "../../../store/auth-context";
-import useGetUsers from "../../../hooks/user/useGetUser";
+import useAuth from "../../../hooks/useAuth";
 import { Review } from "../../../assets/Data";
 import { formatDate } from "../../../utils/format";
 import Modal from "../../Modal";
@@ -11,18 +10,9 @@ import Modal from "../../Modal";
 const Reviews = () => {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const { user } = useContext(AuthContext);
-  const { getUserByEmail, usersData } = useGetUsers();
+  const { user: currentUser } = useAuth();
   const [openModal, setOpenModal] = useState(false);
   const [selectedReviewId, setSelectedReviewId] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-
-  const currentUser = usersData?.[0][0];
 
   useEffect(() => {
     const fetchReviews = async () => {

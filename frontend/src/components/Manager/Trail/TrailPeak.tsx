@@ -1,6 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import AuthContext from "../../../store/auth-context";
-import useGetUsers from "../../../hooks/user/useGetUser";
+import useAuth from "../../../hooks/useAuth";
 import trailsService from "../../../services/trails.service";
 import { Trails, PageData } from "../../../assets/Data";
 import Pagination from "../../Pagination";
@@ -35,7 +34,6 @@ const TrailPeak = () => {
   const isVisibleOrPending = !!(
     publicationTrail?.is_public || publicationTrail?.submitted_at
   );
-  const { user } = useContext(AuthContext);
   const navigate = useNavigate();
   const [isOpenModal, setIsOpenModal] = useState(false);
   const [selectedTrailId, setSelectedTrailId] = useState<number | null>(null);
@@ -46,22 +44,12 @@ const TrailPeak = () => {
     page: parseInt(searchParams.get("page") || "1"),
     pages: 1,
   });
-  const { getUserByEmail, usersData } = useGetUsers();
-  useEffect(() => {
-    if (user?.email) {
-      getUserByEmail(user.email);
-    }
-  }, [user?.email, getUserByEmail]);
-  const currentUser = usersData?.[0][0];
-
+  const { user: currentUser } = useAuth();
   useEffect(() => {
     const fetchUserTrails = async () => {
       try {
         setIsLoading(true);
-        if (!currentUser?.id) {
-          console.log("No user ID available yet");
-          return;
-        }
+        if (!currentUser?.id) return;
         const response = await trailsService.getTrailsByUser(
           currentUser.id.toString(),
           pageData.page,
