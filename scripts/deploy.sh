@@ -24,6 +24,8 @@ dc() { docker compose --env-file "$ENV_FILE" "$@"; }
 [ -f docker-compose.yml ] || die "uruchom skrypt w głównym folderze projektu"
 [ -f "$ENV_FILE" ] || die "brak pliku $ENV_FILE"
 [ -n "$(dc ps -q postgres)" ] || die "baza nie działa w tym projekcie Dockera - przerwano, nic nie zmieniono"
+CURRENT_BRANCH="$(git branch --show-current)"
+[ "$CURRENT_BRANCH" = "$BRANCH" ] || die "serwer jest na gałęzi $CURRENT_BRANCH, a nie $BRANCH - podaj właściwą: deploy.sh $CURRENT_BRANCH"
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   git status --short --untracked-files=no
   die "na serwerze są niezapisane zmiany w kodzie (lista powyżej) - przerwano, nic nie zmieniono"
