@@ -32,7 +32,7 @@ const MapTrails = ({ trail, hoverPoint, trailPoints = [] }: MapTrailsProps) => {
     : { center: hoverPoint ?? TATRY, zoom: hoverPoint ? 14 : 12 };
 
   return (
-    <div className="h-full w-full overflow-hidden rounded-lg border border-white/20 shadow-lg dark:border-border">
+    <div className="h-full w-full overflow-hidden rounded-lg border">
       {/* Widok mapy ustawia się raz, więc nowa trasa lub punkt to nowa mapa. */}
       <MapContainer
         key={trail ? `trail-${trail.id}` : String(hoverPoint)}

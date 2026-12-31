@@ -36,7 +36,7 @@ const regions = [
 ];
 
 const Home = () => (
-  <div className="min-h-screen bg-background text-foreground dark:scheme-dark">
+  <div className="min-h-screen">
     <header className="relative isolate flex min-h-[min(46rem,92svh)] flex-col bg-sidebar text-white">
       <img
         src="/assets/img/home/hero.webp"

@@ -264,11 +264,7 @@ const PlannerPanel = ({
                 </div>
               ))}
             </dl>
-            <ElevationProfile
-              route={route}
-              onHoverPoint={onHoverPoint}
-              themed
-            />
+            <ElevationProfile route={route} onHoverPoint={onHoverPoint} />
           </section>
         )}
 

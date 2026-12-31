@@ -13,25 +13,9 @@ import React, { useCallback, useRef, useMemo } from "react";
 interface ElevationData {
   route: RouteTrail | null;
   onHoverPoint?: (lat: number, lng: number) => void;
-  /** Kolory motywu panelu zamiast białych na ciemnym tle. */
-  themed?: boolean;
 }
 
-const onDarkColors = {
-  text: "white",
-  axis: "rgba(255,255,255,0.3)",
-  grid: "rgba(255,255,255,0.2)",
-  line: "#9333ea",
-  dotRing: "#ffffff",
-  tooltip: {
-    backgroundColor: "rgba(0,0,0,0.8)",
-    border: "1px solid rgba(255,255,255,0.3)",
-    borderRadius: "8px",
-    color: "white",
-  },
-};
-
-const themedColors = {
+const colors = {
   text: "var(--muted-foreground)",
   axis: "var(--border)",
   grid: "var(--border)",
@@ -45,12 +29,7 @@ const themedColors = {
   },
 };
 
-const ElevationProfile: React.FC<ElevationData> = ({
-  route,
-  onHoverPoint,
-  themed = false,
-}) => {
-  const colors = themed ? themedColors : onDarkColors;
+const ElevationProfile: React.FC<ElevationData> = ({ route, onHoverPoint }) => {
   const lastIndex = useRef(-1);
 
   const { coords, elevationData, totalDistanceKm, yDomain } = useMemo(() => {
@@ -100,16 +79,13 @@ const ElevationProfile: React.FC<ElevationData> = ({
       .filter((e) => !isNaN(e));
     const minElevation = Math.min(...elevations);
     const maxElevation = Math.max(...elevations);
-    const margin = (maxElevation - minElevation) * 0.1;
-    const yDomain = themed
-      ? [
-          Math.floor(minElevation / 100) * 100,
-          Math.ceil(maxElevation / 100) * 100,
-        ]
-      : [Math.max(0, minElevation - margin), maxElevation + margin];
+    const yDomain = [
+      Math.floor(minElevation / 100) * 100,
+      Math.ceil(maxElevation / 100) * 100,
+    ];
 
     return { coords, elevationData, totalDistanceKm, yDomain };
-  }, [route, themed]);
+  }, [route]);
 
   const handleMouseMove = useCallback(
     (state: { activeTooltipIndex?: number | string | null }) => {
@@ -157,11 +133,11 @@ const ElevationProfile: React.FC<ElevationData> = ({
         formatter={(value: number) => [`${Math.round(value)} m`, "Wysokość"]}
         labelFormatter={(label: number) => `Dystans: ${label} km`}
         contentStyle={colors.tooltip}
-        itemStyle={themed ? { color: "inherit" } : undefined}
+        itemStyle={{ color: "inherit" }}
         animationDuration={100}
       />
     ),
-    [colors, themed],
+    [],
   );
 
   const memoizedGrid = useMemo(
@@ -169,10 +145,10 @@ const ElevationProfile: React.FC<ElevationData> = ({
       <CartesianGrid
         strokeDasharray="3 3"
         stroke={colors.grid}
-        vertical={!themed}
+        vertical={false}
       />
     ),
-    [colors, themed],
+    [],
   );
 
   const memoizedXAxis = useMemo(
@@ -188,7 +164,7 @@ const ElevationProfile: React.FC<ElevationData> = ({
         tickLine={{ stroke: colors.axis }}
       />
     ),
-    [totalDistanceKm, colors],
+    [totalDistanceKm],
   );
 
   const memoizedYAxis = useMemo(
@@ -204,7 +180,7 @@ const ElevationProfile: React.FC<ElevationData> = ({
         tickLine={{ stroke: colors.axis }}
       />
     ),
-    [yDomain, colors],
+    [yDomain],
   );
 
   const memoizedLine = useMemo(
@@ -223,16 +199,16 @@ const ElevationProfile: React.FC<ElevationData> = ({
           stroke: colors.dotRing,
         }}
         connectNulls={false}
-        isAnimationActive={true}
+        isAnimationActive={false}
       />
     ),
-    [colors],
+    [],
   );
 
   if (!route || !route.features || route.features.length === 0) {
     return (
       <div
-        className={`w-full h-64 flex items-center justify-center ${themed ? "text-muted-foreground" : "text-white/70"}`}
+        className={`w-full h-64 flex items-center justify-center text-muted-foreground`}
       >
         <p>Brak danych o wysokości</p>
       </div>
@@ -242,7 +218,7 @@ const ElevationProfile: React.FC<ElevationData> = ({
   if (elevationData.length === 0) {
     return (
       <div
-        className={`w-full h-64 flex items-center justify-center ${themed ? "text-muted-foreground" : "text-white/70"}`}
+        className={`w-full h-64 flex items-center justify-center text-muted-foreground`}
       >
         <p>Ładowanie profilu wysokości...</p>
       </div>
@@ -251,15 +227,15 @@ const ElevationProfile: React.FC<ElevationData> = ({
 
   return (
     <div className="w-full h-64">
-      <ResponsiveContainer width="100%" height={themed ? "100%" : "90%"}>
+      <ResponsiveContainer width="100%" height={"100%"}>
         <LineChart
           data={elevationData}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           margin={{
             top: 10,
-            bottom: themed ? 0 : 20,
-            left: themed ? -10 : 10,
+            bottom: 0,
+            left: -10,
             right: 10,
           }}
         >
@@ -270,13 +246,6 @@ const ElevationProfile: React.FC<ElevationData> = ({
           {memoizedLine}
         </LineChart>
       </ResponsiveContainer>
-      <div className="text-xs text-white/70 mt-1 text-center">
-        {!themed && elevationData.length < coords.length && (
-          <span>
-            Pokazano {elevationData.length} z {coords.length} punktów
-          </span>
-        )}
-      </div>
     </div>
   );
 };

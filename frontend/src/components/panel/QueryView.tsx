@@ -1,5 +1,6 @@
 import { UseQueryResult } from "@tanstack/react-query";
-import { CloudOff } from "lucide-react";
+import { isAxiosError } from "axios";
+import { CloudOff, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import EmptyState from "./EmptyState";
@@ -30,6 +31,15 @@ function QueryView<Data>({
 }: QueryViewProps<Data>) {
   if (query.data !== undefined) {
     return empty && isEmpty(query.data) ? empty : children(query.data);
+  }
+  if (isAxiosError(query.error) && query.error.response?.status === 404) {
+    return (
+      <EmptyState
+        icon={SearchX}
+        title="Nie znaleziono"
+        description="Tej strony już nie ma albo adres jest niepoprawny."
+      />
+    );
   }
   if (query.isError) {
     return (

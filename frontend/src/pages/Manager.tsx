@@ -20,7 +20,6 @@ const Manager = () => {
     <TooltipProvider>
       <SidebarProvider
         defaultOpen={!document.cookie.includes("sidebar_state=false")}
-        className="bg-background text-foreground dark:scheme-dark"
       >
         <AppSidebar />
         <SidebarInset className="min-w-0">

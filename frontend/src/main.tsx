@@ -5,7 +5,7 @@ import App from "./App.tsx";
 import "./index.css";
 import { ThemeProvider } from "next-themes";
 import { queryClient } from "./queryClient";
-import ToastModalProvider from "./store/ToastModalProvider.tsx";
+import { Toaster } from "@/components/ui/sonner";
 
 // Po wdrożeniu stare pliki znikają z serwera, więc otwarta karta musi się
 // odświeżyć. Najwyżej raz na minutę, żeby nie zapętlić strony.
@@ -19,12 +19,10 @@ window.addEventListener("vite:preloadError", (event) => {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {/* Motyw dotyczy panelu; strony publiczne mają własny, stały wygląd. */}
-    <ThemeProvider attribute="class" enableColorScheme={false}>
+    <ThemeProvider attribute="class">
       <QueryClientProvider client={queryClient}>
-        <ToastModalProvider>
-          <App />
-        </ToastModalProvider>
+        <App />
+        <Toaster position="top-center" />
       </QueryClientProvider>
     </ThemeProvider>
   </React.StrictMode>,

@@ -1,4 +1,5 @@
 import { Navigate, useLocation } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import PageMessage from "../components/PageMessage";
 import useAuth from "../hooks/useAuth";
 
@@ -17,13 +18,7 @@ const ProtectedRoute = ({ children, role }: ProtectedRouteProps) => {
     return (
       <PageMessage>
         <p>Brak połączenia z serwerem.</p>
-        <button
-          type="button"
-          onClick={() => retry()}
-          className="px-6 py-3 bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
-        >
-          Spróbuj ponownie
-        </button>
+        <Button onClick={() => retry()}>Spróbuj ponownie</Button>
       </PageMessage>
     );
   }

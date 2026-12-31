@@ -54,7 +54,7 @@ class TrailsService {
   };
 
   gettrailByRegion = (region: string, page: number = 1) => {
-    return http.get<TrailsResponse>(`/trails/region/${region}?page=${page}`, {
+    return http.get<TrailsResponse>(`/trails/region/${encodeURIComponent(region)}?page=${page}`, {
       withCredentials: true,
     });
   };

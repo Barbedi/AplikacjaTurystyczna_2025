@@ -73,14 +73,24 @@ export const usePublicTrails = (enabled = true) =>
     enabled,
   });
 
-export const useFavouriteIds = () =>
+export const useRegionTrails = (region: string, page: number) =>
   useQuery({
+    queryKey: [...keys.trails, "region", region, page],
+    queryFn: async () =>
+      (await trailsService.gettrailByRegion(region, page)).data,
+  });
+
+export const useFavouriteIds = () => {
+  const userId = useUserId();
+  return useQuery({
     queryKey: [...keys.favourites, "ids"],
     queryFn: async () => {
       const { data } = await favouriteTrailsService.getFavouriteTrails();
       return (data.data as FavoriteTrails[]).map(({ trail_id }) => trail_id);
     },
+    enabled: userId > 0,
   });
+};
 
 export const useFavouriteTrails = () => {
   const { data: ids } = useFavouriteIds();
@@ -156,6 +166,21 @@ export const usePeak = (id: number) =>
     queryKey: ["peaks", id],
     queryFn: async () =>
       (await peaksService.getById(String(id))).data.data as Peaks,
+    enabled: id > 0,
+  });
+
+export interface PeakPhoto {
+  photo_url: string;
+  visited_at: string;
+  description?: string | null;
+  user_name?: string | null;
+}
+
+export const usePeakPhotos = (id: number) =>
+  useQuery({
+    queryKey: ["peaks", id, "photos"],
+    queryFn: async () =>
+      (await peaksService.getPeakPhotos(String(id))).data.data as PeakPhoto[],
     enabled: id > 0,
   });
 

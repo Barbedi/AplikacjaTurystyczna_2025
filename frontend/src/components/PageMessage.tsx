@@ -1,11 +1,8 @@
-interface PageMessageProps {
-  children: React.ReactNode;
-}
-
-const PageMessage = ({ children }: PageMessageProps) => (
+/** Komunikat na cały ekran: ładowanie, brak strony, błąd. */
+const PageMessage = ({ children }: { children: React.ReactNode }) => (
   <div
     role="status"
-    className="min-h-[60vh] flex flex-col items-center justify-center gap-4 text-center text-white text-lg px-4"
+    className="flex min-h-svh flex-col items-center justify-center gap-4 px-4 text-center text-lg"
   >
     {children}
   </div>
