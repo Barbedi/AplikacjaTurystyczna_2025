@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { ExtendedTrail } from "../../../assets/Data";
 import filesService from "../../../services/files.service";
 import trailsService from "../../../services/trails.service";
+import AuthContext from "../../../store/auth-context";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faImage, faTrash } from "@fortawesome/free-solid-svg-icons";
 
@@ -13,6 +14,11 @@ interface GallerySectionProps {
 const GallerySection = ({ trail, onPhotosUpdated }: GallerySectionProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const { user } = useContext(AuthContext);
+
+  // Zdjęcia zmienia tylko autor trasy albo admin (tak samo pilnuje tego serwer).
+  const canEdit =
+    !!user && (user.role === "admin" || user.id === Number(trail.created_by));
 
   const handleDeletePhoto = async (image_name: string) => {
     try {
@@ -70,7 +76,7 @@ const GallerySection = ({ trail, onPhotosUpdated }: GallerySectionProps) => {
           onChange={handleFileChange}
           className="hidden"
         />
-        <button
+        {canEdit && <button
           onClick={() => fileInputRef.current?.click()}
           disabled={isUploading}
           className={`${
@@ -85,7 +91,7 @@ const GallerySection = ({ trail, onPhotosUpdated }: GallerySectionProps) => {
               <span>Dodaj zdjęcie</span>
             </>
           )}
-        </button>
+        </button>}
       </div>
 
       {trail.photos && trail.photos.length > 0 ? (
@@ -106,12 +112,12 @@ const GallerySection = ({ trail, onPhotosUpdated }: GallerySectionProps) => {
                     <span className="text-white text-sm">
                       {new Date(photo.created_at || "").toLocaleDateString()}
                     </span>
-                    <button
+                    {canEdit && <button
                       className="text-white bg-red-600/80 hover:bg-red-700 p-1 rounded-full"
                       onClick={() => handleDeletePhoto(photo.image_name)}
                     >
                       <FontAwesomeIcon icon={faTrash} />
-                    </button>
+                    </button>}
                   </div>
                 </div>
               </div>
@@ -132,10 +138,10 @@ const GallerySection = ({ trail, onPhotosUpdated }: GallerySectionProps) => {
           <p className="text-xl text-white font-medium">
             Brak zdjęć do wyświetlenia
           </p>
-          <p className="text-sm text-white/50 mt-2 max-w-md text-center">
+          {canEdit && <p className="text-sm text-white/50 mt-2 max-w-md text-center">
             Kliknij przycisk "Dodaj zdjęcie" powyżej, aby dodać pierwsze zdjęcie
             tej trasy.
-          </p>
+          </p>}
         </div>
       )}
     </div>

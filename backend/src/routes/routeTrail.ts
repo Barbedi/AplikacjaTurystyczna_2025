@@ -1,4 +1,5 @@
 import express from "express";
+import { verifyUser } from "../middlewares/verifyUser";
 const router = express.Router();
 
 /**
@@ -51,7 +52,7 @@ const router = express.Router();
  *         description: Internal server error.
  */
 
-router.post("/", async function (req, res) {
+router.post("/", verifyUser, async function (req, res) {
   const { points } = req.body;
 
   try {

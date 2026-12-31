@@ -15,7 +15,6 @@ async function getAllReviews() {
     FROM reviews r
     LEFT JOIN peaks p ON r.peak_id = p.id
     LEFT JOIN trails t ON r.trail_id = t.id
-    WHERE r.user_id = $1
     ORDER BY r.created_at DESC;
     `;
   const result = await db.query(query);

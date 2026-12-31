@@ -20,7 +20,7 @@ interface PeakPhoto {
   photo_url: string;
   visited_at: string;
   description?: string;
-  user_email: string;
+  user_name?: string | null;
 }
 
 const EditCrownPage = () => {
@@ -152,7 +152,7 @@ const EditCrownPage = () => {
                             {new Date(photo.visited_at).toLocaleDateString()}
                           </span>
                           <div className="text-xs text-gray-400">
-                            {photo.user_email}
+                            {photo.user_name}
                           </div>
                         </div>
                         {photo.description && (

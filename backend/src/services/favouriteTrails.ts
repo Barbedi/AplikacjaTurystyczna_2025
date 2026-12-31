@@ -22,6 +22,8 @@ async function getFavouriteTrails(userId: number) {
     FROM favorite_trails ft
     JOIN trails t ON ft.trail_id = t.id
     WHERE ft.user_id = $1
+      AND (t.is_public OR t.created_by = $1
+           OR EXISTS (SELECT 1 FROM shared_trails s WHERE s.trail_id = t.id))
   `;
 
   const result = await db.query(query, [userId]);

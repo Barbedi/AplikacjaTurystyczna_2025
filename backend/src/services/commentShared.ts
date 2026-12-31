@@ -92,7 +92,7 @@ async function addComment(comment: CommentShared) {
 
 async function deleteComment(commentId: number) {
   const query = `
-    DELETE FROM comments_shared
+    DELETE FROM shared_trail_comments
     WHERE id = $1
     RETURNING *;
   `;

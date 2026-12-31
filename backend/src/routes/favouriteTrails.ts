@@ -1,6 +1,7 @@
 import express from "express";
 const router = express.Router();
-import { verifyUser } from "../middlewares/verifyUser";
+import { currentUser, verifyUser } from "../middlewares/verifyUser";
+import { assertCanViewTrail } from "../services/access";
 import favouriteTrailsService from "../services/favouriteTrails";
 
 /**
@@ -35,6 +36,7 @@ router.post("/", verifyUser, async (req, res, next) => {
   const userId = (req.user as { id: number }).id;
 
   try {
+    await assertCanViewTrail(trail_id, currentUser(req));
     const result = await favouriteTrailsService.addFavouriteTrail(
       userId,
       trail_id,

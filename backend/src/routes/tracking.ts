@@ -1,10 +1,29 @@
-import { Router } from "express";
+import { NextFunction, Request, Response, Router } from "express";
 import db from "../db";
+import { currentUser, verifyUser } from "../middlewares/verifyUser";
+import { assertOwnsRecord } from "../services/access";
 
 const router = Router();
 
+router.use(verifyUser);
+
+/** Nagranie może zmieniać tylko jego autor. */
+async function ownRoute(
+  req: Request<any>,
+  _res: Response,
+  next: NextFunction,
+) {
+  try {
+    await assertOwnsRecord("routes", Number(req.params.id), currentUser(req));
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
 router.post("/", async (req, res) => {
-  const { user_id, name } = req.body;
+  const { name } = req.body;
+  const user_id = currentUser(req).id;
   console.log(`[Backend] POST /tracking - Creating route for user ${user_id}, name: ${name}`);
 
   try {
@@ -19,15 +38,15 @@ router.post("/", async (req, res) => {
     res.json({ route_id: result.rows[0].id });
   } catch (error) {
     console.error(`[Backend] Error creating route:`, error);
-    res.status(500).json({ message: "Failed to create route", error: String(error) });
+    res.status(500).json({ message: "Failed to create route" });
   }
 });
 
-router.post("/:id/point", async (req, res) => {
+router.post("/:id/point", ownRoute, async (req, res) => {
   const { lat, lon, altitude, ts } = req.body;
   const { id } = req.params;
 
-  console.log(`[Backend] POST /tracking/${id}/point - Point:`, { lat, lon, altitude, ts });
+  console.log(`[Backend] POST /tracking/${id}/point`);
 
   try {
     await db.query(
@@ -38,11 +57,11 @@ router.post("/:id/point", async (req, res) => {
     res.json({ ok: true });
   } catch (error) {
     console.error(`[Backend] Error saving point for route ${id}:`, error);
-    res.status(500).json({ message: "Failed to save point", error: String(error) });
+    res.status(500).json({ message: "Failed to save point" });
   }
 });
 
-router.post("/:id/points", async (req, res) => {
+router.post("/:id/points", ownRoute, async (req, res) => {
   const { points } = req.body; // Array of { lat, lon, altitude, ts }
   const { id } = req.params;
 
@@ -84,11 +103,11 @@ router.post("/:id/points", async (req, res) => {
     res.json({ ok: true, count: points.length });
   } catch (error) {
     console.error(`[Backend] Error saving points for route ${id}:`, error);
-    res.status(500).json({ message: "Failed to save points", error: String(error) });
+    res.status(500).json({ message: "Failed to save points" });
   }
 });
 
-router.post("/:id/finish", async (req, res) => {
+router.post("/:id/finish", ownRoute, async (req, res) => {
   const { id } = req.params;
   console.log(`[Backend] POST /tracking/${id}/finish - Finishing route`);
 
@@ -146,11 +165,11 @@ router.post("/:id/finish", async (req, res) => {
     });
   } catch (error) {
     console.error(`[Backend] Error finishing route ${id}:`, error);
-    res.status(500).json({ message: "Failed to finish route", error: String(error) });
+    res.status(500).json({ message: "Failed to finish route" });
   }
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", ownRoute, async (req, res) => {
   const { id } = req.params;
   const { name } = req.body;
   console.log(`[Backend] PUT /tracking/${id} - Updating route`, { name });
@@ -163,7 +182,7 @@ router.put("/:id", async (req, res) => {
     res.json({ ok: true });
   } catch (error) {
     console.error(`[Backend] Error updating route ${id}:`, error);
-    res.status(500).json({ message: "Failed to update route", error: String(error) });
+    res.status(500).json({ message: "Failed to update route" });
   }
 });
 

@@ -1,9 +1,17 @@
 import express from "express";
 import reviewService from "../services/review";
+import {
+  currentUser,
+  optionalUser,
+  requireAdmin,
+  requireSelf,
+  verifyUser,
+} from "../middlewares/verifyUser";
+import { assertCanViewTrail, assertOwnsRecord } from "../services/access";
 
 const router = express.Router();
 
-router.get("/", async (_, res, next) => {
+router.get("/", verifyUser, requireAdmin, async (_, res, next) => {
   try {
     const reviews = await reviewService.getAllReviews();
     res.json(reviews);
@@ -12,7 +20,7 @@ router.get("/", async (_, res, next) => {
   }
 });
 
-router.get("/:userId", async (req, res, next) => {
+router.get("/:userId", verifyUser, requireSelf("userId"), async (req, res, next) => {
   const userId = parseInt(req.params.userId, 10);
   const { page, limit } = req.query;
   const parsedPage = page ? parseInt(page as string) : undefined;
@@ -30,10 +38,11 @@ router.get("/:userId", async (req, res, next) => {
   }
 });
 
-router.get("/trail/:trailId", async (req, res, next) => {
+router.get("/trail/:trailId", optionalUser, async (req, res, next) => {
   const trailId = parseInt(req.params.trailId, 10);
 
   try {
+    await assertCanViewTrail(trailId, req.user);
     const reviews = await reviewService.getReviewForTrail(trailId);
     res.status(200).json(reviews);
   } catch (err) {
@@ -41,10 +50,12 @@ router.get("/trail/:trailId", async (req, res, next) => {
   }
 });
 
-router.post("/", async (req, res, next) => {
-  const reviewData = req.body;
-
+router.post("/", verifyUser, async (req, res, next) => {
   try {
+    const reviewData = { ...req.body, user_id: currentUser(req).id };
+    if (reviewData.trail_id) {
+      await assertCanViewTrail(reviewData.trail_id, currentUser(req));
+    }
     const newReview = await reviewService.createReview(reviewData);
     res.status(201).json(newReview);
   } catch (err) {
@@ -52,10 +63,11 @@ router.post("/", async (req, res, next) => {
   }
 });
 
-router.delete("/:id", async (req, res, next) => {
+router.delete("/:id", verifyUser, async (req, res, next) => {
   const reviewId = parseInt(req.params.id, 10);
 
   try {
+    await assertOwnsRecord("reviews", reviewId, currentUser(req));
     const deletedReview = await reviewService.deleteReview(reviewId);
     res.status(200).json({
       message: "Review deleted successfully",

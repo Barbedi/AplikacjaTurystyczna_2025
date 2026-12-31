@@ -2,6 +2,15 @@ import express from "express";
 import TrailsService from "../services/trails";
 import TrailPointsService from "../services/trailsPoint";
 import { Err } from "../Types";
+import {
+  currentUser,
+  isOwnerOrAdmin,
+  optionalUser,
+  requireAdmin,
+  verifyUser,
+} from "../middlewares/verifyUser";
+import { isSafeFilename } from "../utils/safeFilename";
+import { assertCanEditTrail, assertCanViewTrail } from "../services/access";
 
 const router = express.Router();
 
@@ -88,7 +97,7 @@ router.get("/", async (req, res, next) => {
  *       500:
  *         description: Server error
  */
-router.get("/all", async (_req, res, next) => {
+router.get("/all", verifyUser, requireAdmin, async (_req, res, next) => {
   try {
     const result = await TrailsService.getAllTrails();
     res.status(200).json(result);
@@ -192,7 +201,7 @@ router.get("/random", async (req, res, next) => {
  *       500:
  *         description: Server error
  */
-router.get("/user/:userId", async (req, res, next) => {
+router.get("/user/:userId", optionalUser, async (req, res, next) => {
   try {
     const { page, limit } = req.query;
     const parsedPage = page ? parseInt(page as string) : undefined;
@@ -202,6 +211,7 @@ router.get("/user/:userId", async (req, res, next) => {
       userId,
       parsedPage,
       parsedLimit,
+      !isOwnerOrAdmin(req.user, Number(userId)),
     );
     res.status(200).json(result);
   } catch (error) {
@@ -241,12 +251,13 @@ router.get("/user/:userId", async (req, res, next) => {
  *       500:
  *         description: Server error
  */
-router.get("/:id", async (req, res, next) => {
+router.get("/:id", optionalUser, async (req, res, next) => {
   try {
     const parsedId = parseInt(req.params.id, 10);
     if (isNaN(parsedId)) {
       throw new Err("Nieprawidłowe ID", 400);
     }
+    await assertCanViewTrail(parsedId, req.user);
     const result = await TrailsService.getTrailById(parsedId);
     if (!result) {
       throw new Err("Trasa nie znaleziona", 404);
@@ -326,12 +337,13 @@ router.get("/regionAll/:region", async (req, res, next) => {
  *       500:
  *         description: Server error
  */
-router.get("/:id/photos", async (req, res, next) => {
+router.get("/:id/photos", optionalUser, async (req, res, next) => {
   try {
     const parsedId = parseInt(req.params.id, 10);
     if (isNaN(parsedId)) {
       throw new Err("Nieprawidłowe ID", 400);
     }
+    await assertCanViewTrail(parsedId, req.user);
     const photos = await TrailsService.getTrailPhotos(parsedId);
     res.status(200).json(photos);
   } catch (error) {
@@ -410,11 +422,14 @@ router.get("/:id/photos", async (req, res, next) => {
  *       500:
  *         description: Server error
  */
-router.post("/", async (req, res, next) => {
+router.post("/", verifyUser, async (req, res, next) => {
   try {
     const { points, ...trailData } = req.body;
 
-    const result = await TrailsService.createTrail(trailData);
+    const result = await TrailsService.createTrail({
+      ...trailData,
+      created_by: currentUser(req).id,
+    });
 
     if (points && Array.isArray(points) && points.length > 0) {
       const parsedPoints = points.map((p: any, i: number) => ({
@@ -502,14 +517,15 @@ router.post("/", async (req, res, next) => {
  *       500:
  *         description: Server error
  */
-router.patch("/:id", async (req, res, next) => {
+router.patch("/:id", verifyUser, async (req, res, next) => {
   try {
     const parsedId = parseInt(req.params.id, 10);
     if (isNaN(parsedId)) {
       throw new Err("Nieprawidłowe ID", 400);
     }
 
-    const { points, ...trailData } = req.body;
+    await assertCanEditTrail(parsedId, currentUser(req));
+    const { points, created_by: _ignored, ...trailData } = req.body;
 
     const result = await TrailsService.updateTrail(parsedId, trailData);
     if (!result) {
@@ -563,13 +579,14 @@ router.patch("/:id", async (req, res, next) => {
  *       500:
  *         description: Server error
  */
-router.delete("/:id", async (req, res, next) => {
+router.delete("/:id", verifyUser, async (req, res, next) => {
   try {
     const parsedId = parseInt(req.params.id, 10);
     if (isNaN(parsedId)) {
       throw new Err("Nieprawidłowe ID", 400);
     }
 
+    await assertCanEditTrail(parsedId, currentUser(req));
     await TrailPointsService.deletePointsByTrailId(parsedId);
 
     await TrailsService.deleteTrail(parsedId);
@@ -611,7 +628,7 @@ router.delete("/:id", async (req, res, next) => {
  *       500:
  *         description: Server error
  */
-router.delete("/:id/photos/:photoName", async (req, res, next) => {
+router.delete("/:id/photos/:photoName", verifyUser, async (req, res, next) => {
   try {
     const parsedId = parseInt(req.params.id, 10);
     if (isNaN(parsedId)) {
@@ -623,6 +640,7 @@ router.delete("/:id/photos/:photoName", async (req, res, next) => {
       throw new Err("Nieprawidłowa nazwa zdjęcia", 400);
     }
 
+    await assertCanEditTrail(parsedId, currentUser(req));
     await TrailsService.deleteTrailPhoto(parsedId, photoName);
     res.status(204).send();
   } catch (error) {
@@ -676,15 +694,19 @@ router.delete("/:id/photos/:photoName", async (req, res, next) => {
  *       500:
  *         description: Server error
  */
-router.patch("/:id/photos", async (req, res, next) => {
+router.patch("/:id/photos", verifyUser, async (req, res, next) => {
   try {
     const parsedId = parseInt(req.params.id, 10);
     if (isNaN(parsedId)) {
       throw new Err("Nieprawidłowe ID", 400);
     }
 
+    await assertCanEditTrail(parsedId, currentUser(req));
     const photos = req.body;
-    if (!Array.isArray(photos)) {
+    if (
+      !Array.isArray(photos) ||
+      !photos.every((photo) => isSafeFilename(photo?.image_name))
+    ) {
       throw new Err("Nieprawidłowy format danych zdjęć", 400);
     }
 
