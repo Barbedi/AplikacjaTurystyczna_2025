@@ -6,6 +6,9 @@
 # FRONTEND_DIST=folder - gotowy build frontendu; bez niego buduje go serwer.
 # ENV_FILE=plik        - domyślnie .env
 #
+# Ręczne zmiany w kodzie na serwerze trafiają do kopii (reczne-zmiany.patch)
+# i ustępują miejsca kodowi z gita. Gdy pobranie kodu się nie uda, wracają.
+#
 # 1. kopia zdjęć i bazy   2. pobranie kodu   3. przywrócenie zdjęć
 # 4. budowanie (stara wersja nadal działa)   5. podmiana i test
 # 6. powrót do starej wersji, jeśli nowa nie odpowiada
@@ -34,11 +37,7 @@ CURRENT_BRANCH="$(git branch --show-current)"
 [ "$CURRENT_BRANCH" = "$BRANCH" ] || die "serwer jest na gałęzi $CURRENT_BRANCH, a nie $BRANCH - podaj właściwą: deploy.sh $CURRENT_BRANCH"
 # Zdjęcia i build frontendu to nie kod: zdjęcia mają kopię, a build powstaje od nowa.
 GENERATED=("$FILES_DIR" frontend/dist)
-changes="$(git status --porcelain --untracked-files=no -- . ":!$FILES_DIR" ":!frontend/dist")"
-if [ -n "$changes" ]; then
-  echo "$changes"
-  die "na serwerze są niezapisane zmiany w kodzie (lista powyżej) - przerwano, nic nie zmieniono"
-fi
+CODE=(. ":!$FILES_DIR" ":!frontend/dist")
 
 BACKUP="$BACKUP_ROOT/$(date +%Y-%m-%d_%H%M%S)"
 say "Kopia zapasowa: $BACKUP"
@@ -54,9 +53,32 @@ say "Pobieranie kodu ($BRANCH)"
 git fetch origin "$BRANCH"
 # Git usuwa pliki, które przestał śledzić, więc zdjęcia wracają zawsze - także po błędzie.
 restore_files() { mkdir -p "$FILES_DIR"; cp -an "$BACKUP/files/." "$FILES_DIR/" || true; }
-trap restore_files EXIT
+MANUAL_PATCH=""
+restore_all() {
+  restore_files
+  [ -n "$MANUAL_PATCH" ] || return 0
+  if git apply --binary "$MANUAL_PATCH"; then
+    echo "Ręczne zmiany wróciły na miejsce. Strona działa bez zmian."
+  else
+    echo "UWAGA: ręczne zmiany są tylko w pliku $MANUAL_PATCH" >&2
+  fi
+}
+trap restore_all EXIT
+
+git reset -q
+if ! git diff --quiet -- "${CODE[@]}"; then
+  say "Ręczne zmiany w kodzie - zapisuję w $BACKUP/reczne-zmiany.patch"
+  # Tylko nazwy plików: log wdrożenia jest publiczny.
+  git diff --name-only -- "${CODE[@]}"
+  patch="$(cd "$BACKUP" && pwd)/reczne-zmiany.patch"
+  git diff --binary --full-index --no-color --no-ext-diff -- "${CODE[@]}" > "$patch"
+  git apply --check --reverse --binary "$patch" || die "nie udało się zapisać ręcznych zmian - przerwano, nic nie zmieniono"
+  MANUAL_PATCH="$patch"
+  git diff --name-only -z -- "${CODE[@]}" | xargs -0 git checkout -q --
+fi
 for path in "${GENERATED[@]}"; do git checkout -q -- "$path" 2> /dev/null || true; done
-git merge --ff-only FETCH_HEAD
+git merge --ff-only FETCH_HEAD || die "nie udało się wgrać nowego kodu (powód powyżej)"
+MANUAL_PATCH=""
 restore_files
 missing="$(diff -rq "$BACKUP/files" "$FILES_DIR" | grep -F "Only in $BACKUP/files" || true)"
 [ -z "$missing" ] || die "nie udało się przywrócić zdjęć: $missing"
