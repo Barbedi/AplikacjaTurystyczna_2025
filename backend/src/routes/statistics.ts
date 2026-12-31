@@ -1,9 +1,10 @@
 import express from "express";
 import statisticsService from "../services/statistics";
+import { requireSelf, verifyUser } from "../middlewares/verifyUser";
 
 const router = express.Router();
 
-router.get("/:userId", async (req, res) => {
+router.get("/:userId", verifyUser, requireSelf("userId"), async (req, res) => {
   const userId = req.params.userId;
   try {
     const statistics = await statisticsService.getStatisticsForUser(

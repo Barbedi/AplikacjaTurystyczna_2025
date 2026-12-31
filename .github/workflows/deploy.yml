@@ -5,6 +5,11 @@ on:
     branches:
       - main
 
+# Dwa wdrożenia naraz mogłyby sobie przeszkadzać.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -27,25 +32,28 @@ jobs:
           VITE_OPENWEATHER_API_KEY: ${{ secrets.VITE_OPENWEATHER_API_KEY }}
           VITE_WEATHER_CITY: ${{ secrets.VITE_WEATHER_CITY }}
 
-      - name: Copy dist to server
+      # Poza folderem repo, żeby nie przeszkadzać w "git merge" na serwerze.
+      - name: Copy frontend build to server
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           source: "frontend/dist/*"
-          target: "~/AplikacjaTurystyczna_2025/frontend/dist/"
+          target: "~/hikeup-frontend-dist/${{ github.sha }}/"
           strip_components: 2
 
+      # Skrypt robi kopię zdjęć i bazy, a przy awarii wraca do starej wersji.
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 30m
           script: |
+            set -e
             cd ~/AplikacjaTurystyczna_2025
-            git pull origin main
-            docker compose up -d --build backend
-            docker cp ~/AplikacjaTurystyczna_2025/frontend/dist/. aplikacjaturystyczna_2025-frontend-1:/usr/share/nginx/html/
-            docker compose restart frontend
+            git fetch origin main
+            git show FETCH_HEAD:scripts/deploy.sh > ~/hikeup-deploy.sh
+            FRONTEND_DIST=~/hikeup-frontend-dist/${{ github.sha }} bash ~/hikeup-deploy.sh main

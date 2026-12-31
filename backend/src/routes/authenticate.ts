@@ -1,7 +1,10 @@
 import express from "express";
-import { requireRole, verifyUser } from "../middlewares/verifyUser";
-import { refreshToken } from "../middlewares/refreshToken";
-import { Err } from "../Types";
+import {
+  currentUser,
+  requireRole,
+  verifyUser,
+} from "../middlewares/verifyUser";
+import { refreshHandler } from "../middlewares/session";
 
 const router = express.Router();
 
@@ -83,17 +86,10 @@ const router = express.Router();
  */
 router.get("/", verifyUser, (req, res, next) => {
   try {
-    console.log("📥 /authenticate hit");
-    console.log("req.user:", req.user);
-
-    const userRole = (req.user as { email: string; role: string }).role;
-    console.log("User role:", userRole);
-    console.log("Required role (query):", req.query["requiredRole"]);
-    requireRole(userRole, req.query["requiredRole"] as string);
+    requireRole(currentUser(req).role, req.query["requiredRole"] as string);
 
     res.status(200).json({ auth: true, user: req.user });
   } catch (error) {
-    console.error("Błąd w /authenticate:", error);
     next(error);
   }
 });
@@ -175,22 +171,6 @@ router.get("/", verifyUser, (req, res, next) => {
  *          type: string
  *          example: "Internal server error"
  */
-router.post("/refresh", refreshToken, (req, res, next) => {
-  try {
-    console.log("📥 /authenticate/refresh hit"); // Log to check if endpoint is reached
-    const response = req.response;
-
-    if (!response) {
-      console.error("No response provided"); // Log error if response is missing
-      throw new Err("No response provided", 500);
-    }
-
-    console.log("Response:", response); // Log the response object
-    res.status(200).json(response);
-  } catch (error) {
-    console.error("Error in refresh token endpoint:", error); // Log any caught errors
-    next(error);
-  }
-});
+router.post("/refresh", refreshHandler);
 
 export default router;

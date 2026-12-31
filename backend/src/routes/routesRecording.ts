@@ -1,6 +1,8 @@
 import express from "express";
 import RouteRecordingService from "../services/routeRecording";
 import { Err } from "../Types";
+import { currentUser, requireSelf, verifyUser } from "../middlewares/verifyUser";
+import { assertOwnsRecord } from "../services/access";
 
 const router = express.Router();
 
@@ -25,7 +27,7 @@ const router = express.Router();
  *       500:
  *         description: Server error
  */
-router.get("/user/:userId", async (req, res, next) => {
+router.get("/user/:userId", verifyUser, requireSelf("userId"), async (req, res, next) => {
   try {
     const userId = parseInt(req.params.userId, 10);
     if (isNaN(userId)) throw new Err("Invalid user ID", 400);
@@ -58,11 +60,12 @@ router.get("/user/:userId", async (req, res, next) => {
  *       404:
  *         description: Route not found
  */
-router.get("/:routeId", async (req, res, next) => {
+router.get("/:routeId", verifyUser, async (req, res, next) => {
   try {
     const routeId = parseInt(req.params.routeId, 10);
     if (isNaN(routeId)) throw new Err("Invalid route ID", 400);
 
+    await assertOwnsRecord("routes", routeId, currentUser(req));
     const result = await RouteRecordingService.getRouteById(routeId);
     res.status(200).json(result);
   } catch (error) {
@@ -92,17 +95,14 @@ router.get("/:routeId", async (req, res, next) => {
  *       403:
  *         description: Forbidden
  */
-router.delete("/:routeId", async (req, res, next) => {
+router.delete("/:routeId", verifyUser, async (req, res, next) => {
   try {
     const routeId = parseInt(req.params.routeId, 10);
 
-    const userIdRaw = req.query["userId"];     // ✔ zgodne z TS
-    const userId = parseInt(userIdRaw as string, 10);
 
     if (isNaN(routeId)) throw new Err("Invalid route ID", 400);
-    if (isNaN(userId)) throw new Err("Invalid user ID", 400);
 
-    await RouteRecordingService.deleteRoute(routeId, userId);
+    await RouteRecordingService.deleteRoute(routeId, currentUser(req).id);
 
     res.status(204).send();
   } catch (error) {

@@ -52,6 +52,18 @@ Production:
 docker compose --env-file .env.production up -d --build
 ```
 
+### Baza danych
+
+Backend przy starcie sam tworzy i aktualizuje bazę. Zmiany w bazie dodawaj jako
+kolejny plik w `backend/migrations` (np. `003_opis.sql`); wykonanych już plików
+nie zmieniaj.
+
+Dane startowe (szczyty, schroniska, publiczne trasy) dla nowej, pustej bazy:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml exec backend npm run db:seed
+```
+
 ## Widoki apliakcji
 _Panel glówny_
 ![Panel_glówny](./images/panel.png)

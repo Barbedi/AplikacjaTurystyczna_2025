@@ -2,6 +2,7 @@ import TrailPointsService from "../services/trailsPoint";
 import TrailsService from "../services/trails";
 import { Router } from "express";
 import { Err } from "../Types";
+import { currentUser, verifyUser } from "../middlewares/verifyUser";
 
 const router = Router();
 
@@ -54,11 +55,14 @@ const router = Router();
  *         description: Internal server error.
  */
 
-router.post("/", async (req, res, next) => {
+router.post("/", verifyUser, async (req, res, next) => {
   try {
     const { points, ...trailData } = req.body;
 
-    const newTrail = await TrailsService.createTrail(trailData);
+    const newTrail = await TrailsService.createTrail({
+      ...trailData,
+      created_by: currentUser(req).id,
+    });
 
     if (points && Array.isArray(points)) {
       const parsedPoints = points.map((p: any, i: number) => ({

@@ -1,6 +1,7 @@
 import express from "express";
 const router = express.Router();
-import { verifyUser } from "../middlewares/verifyUser";
+import { currentUser, verifyUser } from "../middlewares/verifyUser";
+import { assertOwnsRecord } from "../services/access";
 import commentSharedService from "../services/commentShared";
 
 router.get("/:sharedTrailId", verifyUser, async (req, res, next) => {
@@ -15,8 +16,8 @@ router.get("/:sharedTrailId", verifyUser, async (req, res, next) => {
 });
 
 router.post("/", verifyUser, async (req, res, next) => {
-  const comment = req.body;
   try {
+    const comment = { ...req.body, user_id: currentUser(req).id };
     const newComment = await commentSharedService.addComment(comment);
     res.status(201).send(newComment);
   } catch (error) {
@@ -27,6 +28,11 @@ router.post("/", verifyUser, async (req, res, next) => {
 router.delete("/:commentId", verifyUser, async (req, res, next) => {
   const commentId = parseInt(req.params["commentId"] || "0", 10);
   try {
+    await assertOwnsRecord(
+      "shared_trail_comments",
+      commentId,
+      currentUser(req),
+    );
     const deletedComment = await commentSharedService.deleteComment(commentId);
     res.status(200).json(deletedComment);
   } catch (error) {

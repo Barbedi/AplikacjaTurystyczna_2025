@@ -1,6 +1,11 @@
 import express from "express";
 const router = express.Router();
-import { verifyUser } from "../middlewares/verifyUser";
+import {
+  assertOwnerOrAdmin,
+  currentUser,
+  verifyUser,
+} from "../middlewares/verifyUser";
+import { assertCanViewTrail, assertOwnsRecord } from "../services/access";
 import communityTrailsService from "../services/communitytrails";
 
 router.post("/", verifyUser, async (req, res, next) => {
@@ -8,6 +13,11 @@ router.post("/", verifyUser, async (req, res, next) => {
   const userId = (req.user as { id: number }).id;
 
   try {
+    // Cudzą trasę można udostępnić tylko wtedy, gdy jest publiczna.
+    const trail = await assertCanViewTrail(trailId, currentUser(req));
+    if (!trail.is_public) {
+      assertOwnerOrAdmin(currentUser(req), trail.created_by);
+    }
     const newTrail = await communityTrailsService.createCommunityTrail(
       userId,
       trailId,
@@ -41,6 +51,7 @@ router.get("/:sharedId", verifyUser, async (req, res, next) => {
 router.delete("/:sharedId", verifyUser, async (req, res, next) => {
   const sharedId = parseInt(req.params["sharedId"] || "0", 10);
   try {
+    await assertOwnsRecord("shared_trails", sharedId, currentUser(req));
     await communityTrailsService.deleteCommunityTrail(sharedId);
     res.status(204).send();
   } catch (error) {

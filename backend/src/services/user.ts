@@ -1,14 +1,33 @@
 import db from "../db";
 import helper from "../helper";
 import config from "../config";
-import { Err } from "../Types";
+import { AuthUser, Err } from "../Types";
+
+const FILTERABLE_COLUMNS = [
+  "id",
+  "email",
+  "name",
+  "level_of_experience",
+  "fitness_level",
+  "created_at",
+];
+
+/** O innych użytkownikach widać tylko nazwę i zdjęcie. */
+function toPublicProfile(user: any) {
+  return { id: user.id, name: user.name, profile_image: user.profile_image };
+}
 
 async function get(
+  viewer: AuthUser,
   page = 1,
   limit = config.listPerPage,
   filter?: string,
   sort?: string,
 ) {
+  const isAdmin = viewer.role === "admin";
+  if (!isAdmin && (!filter || sort)) {
+    throw new Err("Forbidden", 403);
+  }
   const offset = helper.getOffset(page, limit);
   const queryParams: any[] = [];
 
@@ -17,19 +36,31 @@ async function get(
   FROM Users u
 `;
   if (filter) {
-    const filterQuery = helper.buildFilterQuery(filter, queryParams.length + 1);
+    const filterQuery = helper.buildFilterQuery(
+      filter,
+      isAdmin ? FILTERABLE_COLUMNS : ["id", "email"],
+      queryParams.length + 1,
+    );
+    // Bez LIKE i zakresów, żeby nie dało się wyciągać listy e-maili.
+    if (!isAdmin && !/^ WHERE "(id|email)" = \$1$/.test(filterQuery.query)) {
+      throw new Err("Forbidden", 403);
+    }
     query += filterQuery.query;
     queryParams.push(...filterQuery.queryParams);
   }
   if (sort) {
-    const sortQuery = helper.buildSortQuery(sort);
+    const sortQuery = helper.buildSortQuery(sort, FILTERABLE_COLUMNS);
     query += sortQuery.query;
   }
   queryParams.push(limit, offset);
   query += ` LIMIT $${queryParams.length - 1} OFFSET $${queryParams.length}`;
 
   const result = await db.query(query, queryParams);
-  const data = helper.emptyOrRows(result.rows);
+  const data = helper
+    .emptyOrRows(result.rows)
+    .map((user) =>
+      isAdmin || user.id === viewer.id ? user : toPublicProfile(user),
+    );
 
   if (data.length === 0) {
     throw new Err("No users found", 404);

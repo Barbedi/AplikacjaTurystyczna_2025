@@ -155,21 +155,27 @@ class TrailsService {
 }
 
 
-  async getTrailsByUser(userId: string, page = 1, limit = 7) {
+  async getTrailsByUser(
+    userId: string,
+    page = 1,
+    limit = 7,
+    onlyPublic = true,
+  ) {
     if (page < 1 || limit < 1) {
       throw new Err("Invalid page or limit", 400);
     }
     const offset = helper.getOffset(page, limit);
     const query = `
       SELECT *, ST_AsGeoJSON(geometry) as geometry FROM trails
-      WHERE created_by = $1
+      WHERE created_by = $1 ${onlyPublic ? "AND is_public = true" : ""}
       ORDER BY created_at DESC
       LIMIT $2 OFFSET $3
     `;
     const result = await db.query(query, [userId, limit, offset]);
 
     const countQuery = `
-      SELECT COUNT(*) FROM trails WHERE created_by = $1
+      SELECT COUNT(*) FROM trails
+      WHERE created_by = $1 ${onlyPublic ? "AND is_public = true" : ""}
     `;
     const countResult = await db.query(countQuery, [userId]);
     const totalCount = parseInt(countResult.rows[0].count, 10);

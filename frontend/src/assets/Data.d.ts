@@ -13,6 +13,7 @@ export interface Users {
 }
 
 export interface User {
+  id: number;
   exp: number;
   iat: number;
   email: string;

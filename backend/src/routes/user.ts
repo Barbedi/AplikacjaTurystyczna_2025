@@ -1,7 +1,12 @@
 import express from "express";
 import userService from "../services/user";
-import { verifyUser } from "../middlewares/verifyUser";
+import {
+  currentUser,
+  requireSelf,
+  verifyUser,
+} from "../middlewares/verifyUser";
 import { Err } from "../Types";
+import { isSafeFilename } from "../utils/safeFilename";
 
 const router = express.Router();
 /**
@@ -56,7 +61,13 @@ router.get("/", verifyUser, async (req, res) => {
   const sort = req.query["sort"] as string | undefined;
 
   try {
-    const result = await userService.get(page, limit, filter, sort);
+    const result = await userService.get(
+      currentUser(req),
+      page,
+      limit,
+      filter,
+      sort,
+    );
     res.status(200).json(result);
   } catch (err) {
     if (err instanceof Err) {
@@ -102,6 +113,8 @@ router.get("/:email", verifyUser, async (req, res) => {
   const email = req.params["email"] as string;
 
   try {
+    const { role, email: ownEmail } = currentUser(req);
+    if (role !== "admin" && email !== ownEmail) throw new Err("Forbidden", 403);
     const result = await userService.getByEmail(email);
     res.status(200).json(result);
   } catch (err) {
@@ -151,13 +164,13 @@ router.get("/:email", verifyUser, async (req, res) => {
  *       500:
  *         description: Błąd serwera
  */
-router.patch("/:id/img", verifyUser, async function (req, res, next) {
+router.patch("/:id/img", verifyUser, requireSelf("id"), async function (req, res, next) {
   try {
     const { id } = req.params;
     const parsedId = parseInt(id as string, 10);
     const { img: profileImage } = req.body;
 
-    if (!parsedId || !profileImage) {
+    if (!parsedId || !isSafeFilename(profileImage)) {
       res.status(400).json({ message: "ID i zdjęcie są wymagane." });
       return;
     }
@@ -202,7 +215,7 @@ router.patch("/:id/img", verifyUser, async function (req, res, next) {
  *       500:
  *         description: Błąd serwera
  */
-router.patch("/:id", verifyUser, async (req, res, next) => {
+router.patch("/:id", verifyUser, requireSelf("id"), async (req, res, next) => {
   try {
     const { id } = req.params;
     const parsedId = parseInt(id as string);

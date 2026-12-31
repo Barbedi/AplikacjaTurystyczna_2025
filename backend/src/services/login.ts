@@ -3,6 +3,8 @@ import bcrypt from "bcryptjs";
 import { Err } from "../Types";
 import { QueryResult } from "pg";
 
+const DUMMY_HASH = bcrypt.hashSync("nieistniejące konto", 10);
+
 async function fetchClient(email: string, userInputPassword: string) {
   if (!email || !userInputPassword) {
     const error = new Err(
@@ -11,31 +13,20 @@ async function fetchClient(email: string, userInputPassword: string) {
     error.statusCode = 400;
     throw error;
   }
-  const queryGetSalt = 'SELECT salt FROM "users" WHERE email = $1';
-  const saltResult: QueryResult = await db.query(queryGetSalt, [email]);
+  const result: QueryResult = await db.query(
+    'SELECT id, role, password FROM "users" WHERE email = $1',
+    [email],
+  );
+  const user = result.rows[0];
 
-  if (saltResult.rows.length === 0) {
-    const error = new Err("User not found");
-    error.statusCode = 404;
-    throw error;
+  // Ta sama odpowiedź i podobny czas dla złego hasła i nieistniejącego konta.
+  const matches = await bcrypt.compare(
+    String(userInputPassword),
+    user?.password ?? DUMMY_HASH,
+  );
+  if (!user || !matches) {
+    throw new Err("Invalid email or password", 401);
   }
-
-  const salt = saltResult.rows[0]["salt"];
-
-  const hashedPassword = await bcrypt.hash(userInputPassword, salt);
-
-  const queryCheckUser =
-    'SELECT id, role FROM "users" WHERE email = $1 AND password = $2';
-
-  const userExists = await db.query(queryCheckUser, [email, hashedPassword]);
-
-  if (userExists.rows.length === 0) {
-    const error = new Err("Invalid email or password");
-    error.statusCode = 401;
-    throw error;
-  }
-
-  const user = userExists.rows[0];
 
   return {
     response: { statusCode: 200 },

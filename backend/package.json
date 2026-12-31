@@ -8,6 +8,7 @@
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "start:nodemon": "nodemon src/index.ts",
     "build": "tsc",
+    "db:seed": "ts-node src/seed.ts",
     "lint": "eslint --ext .ts,.tsx,.js,.jsx ./src --report-unused-disable-directives --max-warnings 0",
     "fix": "eslint --ext .ts,.tsx,.js,.jsx ./src --report-unused-disable-directives --max-warnings 0 --fix",
     "format": "prettier --write ./src"
@@ -22,6 +23,7 @@
     "dotenv": "^16.5.0",
     "exifreader": "^4.32.0",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.6",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.1",
     "pg": "^8.16.0",

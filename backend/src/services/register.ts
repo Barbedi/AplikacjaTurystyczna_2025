@@ -13,7 +13,6 @@ async function registerClient(user: Users) {
   const salt = await bcrypt.genSalt(10);
   const hashedPassword = await bcrypt.hash(user.password, salt);
 
-  console.log("Registering user:", user);
   await db.query(
     `
     INSERT INTO users (email, password, name, level_of_experience, fitness_level, salt)

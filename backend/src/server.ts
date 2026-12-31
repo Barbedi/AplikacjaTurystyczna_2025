@@ -10,6 +10,7 @@ import register from "./routes/register";
 import login from "./routes/login";
 import authenticate from "./routes/authenticate";
 import logout from "./routes/logout";
+import { refreshHandler } from "./middlewares/session";
 import routeTrailRouter from "./routes/routeTrail";
 import user from "./routes/user";
 import file from "./routes/file";
@@ -45,7 +46,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 app.use((req, _res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
   next();
 });
 
@@ -58,6 +59,7 @@ app.use("/register", register);
 app.use("/login", login);
 app.use("/authenticate", authenticate);
 app.use("/logout", logout);
+app.post("/refresh", refreshHandler); // adres używany przez aplikację mobilną
 app.use("/routeTrail", routeTrailRouter);
 app.use("/users", user);
 app.use("/files", file);

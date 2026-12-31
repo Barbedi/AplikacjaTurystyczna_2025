@@ -9,13 +9,14 @@ async function createCommunityTrail(
   const query = `
     INSERT INTO shared_trails (user_id, trail_id, description, created_at)
     VALUES ($1, $2, $3, NOW())
+    ON CONFLICT (user_id, trail_id) DO NOTHING
     RETURNING *
   `;
 
   const result = await db.query(query, [userId, trailId, description]);
 
   if (result.rowCount === 0) {
-    throw new Err("Failed to create community trail", 500);
+    throw new Err("Trail is already shared", 409);
   }
 
   return result.rows[0] as CommunityTrails;
