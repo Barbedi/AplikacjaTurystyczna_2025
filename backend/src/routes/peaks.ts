@@ -4,6 +4,13 @@ import { Err } from "../Types";
 import { verifyPeakPhoto } from "../utils/verifyPeakPhoto";
 import path from "path";
 import { isSafeFilename } from "../utils/safeFilename";
+import {
+  currentUser,
+  requireAdmin,
+  requireSelf,
+  verifyUser,
+} from "../middlewares/verifyUser";
+import { assertPhotoNotTaken } from "../services/access";
 
 const FILES_DIR = process.env["FILES_DIR"] || path.join(__dirname, "../files");
 
@@ -217,7 +224,7 @@ router.get("/search", async (req, res, next) => {
  *       500:
  *         description: Internal server error
  */
-router.post("/", async (req, res, next) => {
+router.post("/", verifyUser, async (req, res, next) => {
   try {
     const peakInfo = req.body;
     const result = await peaksService.createPeak(peakInfo);
@@ -273,19 +280,20 @@ router.post("/", async (req, res, next) => {
  *       500:
  *         description: Internal server error
  */
-router.post("/:id/users", async (req, res, next) => {
+router.post("/:id/users", verifyUser, async (req, res, next) => {
   try {
     const peakId = parseInt(req.params.id);
-    const { user_id, description, photo_url } = req.body;
+    const { description, photo_url } = req.body;
+    const userId = currentUser(req).id;
 
-    if (!user_id) {
-      res.status(400).json({ message: "User ID is required" });
-      return;
+    if (photo_url) {
+      if (!isSafeFilename(photo_url)) throw new Err("Invalid filename", 400);
+      await assertPhotoNotTaken(photo_url, userId);
     }
 
     const result = await peaksService.addPeakUsers(
       peakId,
-      user_id,
+      userId,
       description,
       photo_url,
     );
@@ -328,7 +336,7 @@ router.post("/:id/users", async (req, res, next) => {
  *         description: Internal server error
  */
 
-router.get("/users/:userId", async (req, res, next) => {
+router.get("/users/:userId", verifyUser, requireSelf("userId"), async (req, res, next) => {
   try {
     const { page, limit } = req.query;
     const parsedPage = page ? parseInt(page as string) : undefined;
@@ -386,7 +394,7 @@ router.get("/users/:userId", async (req, res, next) => {
  *         description: Internal server error
  */
 
-router.get("/:id/users/:userId", async (req, res, next) => {
+router.get("/:id/users/:userId", verifyUser, requireSelf("userId"), async (req, res, next) => {
   try {
     const peakId = parseInt(req.params.id);
     const userId = parseInt(req.params.userId);
@@ -559,7 +567,7 @@ router.get("/:id/photos", async (req, res, next) => {
  *           description: Internal server error
  */
 
-router.patch("/:id", async (req, res, next) => {
+router.patch("/:id", verifyUser, requireAdmin, async (req, res, next) => {
   try {
     const parsedId = parseInt(req.params.id, 10);
     if (isNaN(parsedId)) {
@@ -660,7 +668,7 @@ router.patch("/:id", async (req, res, next) => {
  *       500:
  *         description: Server error
  */
-router.post("/verify-photo", async (req, res, next) => {
+router.post("/verify-photo", verifyUser, async (req, res, next) => {
   try {
     const { filename, peak_id } = req.body;
 
@@ -674,6 +682,8 @@ router.post("/verify-photo", async (req, res, next) => {
     if (!isSafeFilename(filename)) {
       throw new Err("Invalid filename", 400);
     }
+
+    await assertPhotoNotTaken(filename, currentUser(req).id);
 
     // Pobierz dane szczytu
     const peakResult = await peaksService.getPeakById(peak_id);

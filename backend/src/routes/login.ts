@@ -1,7 +1,20 @@
 import express from "express";
 const router = express.Router();
 import loginService from "../services/login";
-import jwt from "jsonwebtoken";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { startSession } from "../middlewares/session";
+
+// Liczą się tylko nieudane próby, osobno dla każdego adresu e-mail.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  keyGenerator: (req) =>
+    `${ipKeyGenerator(req.ip ?? "")}|${String(req.body?.email ?? "").trim().toLowerCase()}`,
+  message: { message: "Too many login attempts, try again in 15 minutes" },
+});
 
 /**
  * @openapi
@@ -40,7 +53,7 @@ import jwt from "jsonwebtoken";
  *         description: Błąd serwera.
  */
 
-router.post("/", async function (req, res, next) {
+router.post("/", loginLimiter, async function (req, res, next) {
   const { email, password } = req.body;
 
   try {
@@ -50,36 +63,15 @@ router.post("/", async function (req, res, next) {
       userRole,
     } = await loginService.fetchClient(email, password);
 
-    const token = jwt.sign(
-      { id: userId, email: userEmail, role: userRole },
-      process.env["SECRET_TOKEN"] as string,
-      { expiresIn: "15m" } 
-    );
+    const { token, refreshToken } = startSession(res, {
+      id: userId,
+      email: userEmail,
+      role: userRole,
+    });
 
-    const refreshToken = jwt.sign(
-      { id: userId, email: userEmail, role: userRole },
-      process.env["REFRESH_SECRET_TOKEN"] as string,
-      { expiresIn: "7d" }
-    );
     res.set({
       Authorization: `Bearer ${token}`,
       "Refresh-Token": `Bearer ${refreshToken}`,
-    });
-
-    const isProd = process.env["NODE_ENV"] === "production";
-
-    res.cookie("jwt", token, {
-      httpOnly: true,
-      sameSite: isProd ? "none" : "lax",  // ← lax dla dev
-      secure: isProd,                      // ← false w dev
-      maxAge: 15 * 60 * 1000,
-    });
-
-    res.cookie("refreshJwt", refreshToken, {
-      httpOnly: true,
-      sameSite: isProd ? "none" : "lax",  // ← lax dla dev
-      secure: isProd,                      // ← false w dev
-      maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
     res.status(200).json({

@@ -70,9 +70,9 @@ const Login = () => {
             timeout: 5000,
           });
           return;
-        } else if (axiosError.response?.status === 404) {
+        } else if (axiosError.response?.status === 429) {
           createToast({
-            message: "Użytkownik nie został znaleziony",
+            message: "Zbyt wiele prób logowania. Spróbuj ponownie za 15 minut",
             icon: faTriangleExclamation,
             type: "warning",
             timeout: 5000,

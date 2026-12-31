@@ -16,6 +16,12 @@ interface Users {
   role?: string;
 }
 
+interface AuthUser {
+  id: number;
+  email: string;
+  role: string;
+}
+
 interface PeakCollection {
   id: number;
   name: string;
@@ -115,7 +121,7 @@ interface Trails {
     type: string;
     coordinates: number[][];
   };
-  created_by: string;
+  created_by: number;
   created_at: string;
   points?: TrailPoint[];
   photos?: Photo[];
@@ -174,6 +180,7 @@ export class Err implements ErrInterface {
 }
 
 export type {
+  AuthUser,
   ErrInterface,
   Users,
   PeakCollection,

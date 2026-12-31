@@ -1,6 +1,8 @@
 import express from "express";
 import FeaturesList from "../services/FeaturesList";
 import { Err } from "../Types";
+import { currentUser, verifyUser } from "../middlewares/verifyUser";
+import { assertCanEditTrail } from "../services/access";
 
 const router = express.Router();
 
@@ -26,7 +28,7 @@ router.get("/:id", async (req, res, next) => {
   }
 });
 
-router.post("/:trailId/update", async (req, res, next) => {
+router.post("/:trailId/update", verifyUser, async (req, res, next) => {
   const trailId = parseInt(req.params["trailId"] as string, 10);
   const { featureIds } = req.body;
 
@@ -35,6 +37,7 @@ router.post("/:trailId/update", async (req, res, next) => {
   }
 
   try {
+    await assertCanEditTrail(trailId, currentUser(req));
     const result = await FeaturesList.updateTrailFeatures(trailId, featureIds);
     res.json(result);
   } catch (error) {

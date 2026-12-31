@@ -1,6 +1,9 @@
 import express from "express";
 import peaksService from "../services/peaks";
-import { verifyUser } from "../middlewares/verifyUser";
+import { requireSelf, verifyUser } from "../middlewares/verifyUser";
+import { assertPhotoNotTaken } from "../services/access";
+import { isSafeFilename } from "../utils/safeFilename";
+import { Err } from "../Types";
 
 const router = express.Router();
 
@@ -46,7 +49,7 @@ const router = express.Router();
  *       500:
  *         description: Internal server error
  */
-router.patch("/:userId/:peakId/photo", verifyUser, async (req, res, next) => {
+router.patch("/:userId/:peakId/photo", verifyUser, requireSelf("userId"), async (req, res, next) => {
   try {
     const { userId, peakId } = req.params;
     const { photoUrl } = req.body;
@@ -56,10 +59,17 @@ router.patch("/:userId/:peakId/photo", verifyUser, async (req, res, next) => {
       return;
     }
 
-    const result = await peaksService.updateUserPeakPhoto(
+    if (!isSafeFilename(photoUrl)) throw new Err("Invalid filename", 400);
+    await assertPhotoNotTaken(photoUrl, parseInt(userId));
+    await peaksService.updateUserPeakPhoto(
       parseInt(userId),
       parseInt(peakId),
       photoUrl,
+    );
+    // Nowe zdjęcie = nowa weryfikacja.
+    const result = await peaksService.verifyUserPeak(
+      parseInt(userId),
+      parseInt(peakId),
     );
 
     res.status(200).json({ data: result });
@@ -113,21 +123,20 @@ router.patch("/:userId/:peakId/photo", verifyUser, async (req, res, next) => {
 router.patch(
   "/:userId/:peakId/verification",
   verifyUser,
+  requireSelf("userId"),
   async (req, res, next) => {
     try {
       const { userId, peakId } = req.params;
-      const { verified, distance_from_peak } = req.body;
 
       if (!userId || !peakId) {
         res.status(400).json({ message: "User ID and Peak ID are required" });
         return;
       }
 
-      const result = await peaksService.updateUserPeakVerification(
+      // Wynik liczy serwer; wartości przysłane przez klienta są ignorowane.
+      const result = await peaksService.verifyUserPeak(
         parseInt(userId),
         parseInt(peakId),
-        verified,
-        distance_from_peak,
       );
 
       res.status(200).json({ data: result });
