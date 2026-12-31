@@ -1,0 +1,59 @@
+name: Deploy to Oracle
+
+on:
+  push:
+    branches:
+      - main
+
+# Dwa wdrożenia naraz mogłyby sobie przeszkadzać.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Build frontend
+        working-directory: ./frontend
+        run: |
+          npm install
+          npm run build
+        env:
+          VITE_CLIENT_API_URL: http://158.180.33.62:6868
+          VITE_OPENWEATHER_API_KEY: ${{ secrets.VITE_OPENWEATHER_API_KEY }}
+          VITE_WEATHER_CITY: ${{ secrets.VITE_WEATHER_CITY }}
+
+      # Poza folderem repo, żeby nie przeszkadzać w "git merge" na serwerze.
+      - name: Copy frontend build to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: "frontend/dist/*"
+          target: "~/hikeup-frontend-dist/${{ github.sha }}/"
+          strip_components: 2
+
+      # Skrypt robi kopię zdjęć i bazy, a przy awarii wraca do starej wersji.
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 30m
+          script: |
+            set -e
+            cd ~/AplikacjaTurystyczna_2025
+            git fetch origin main
+            git show FETCH_HEAD:scripts/deploy.sh > ~/hikeup-deploy.sh
+            FRONTEND_DIST=~/hikeup-frontend-dist/${{ github.sha }} bash ~/hikeup-deploy.sh main

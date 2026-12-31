@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Bezpieczne wdrożenie na serwerze. Uruchamiać w głównym folderze projektu:
 #   bash scripts/deploy.sh [gałąź]        (domyślnie: main)
+# Zwykle uruchamia go GitHub Actions (.github/workflows/deploy.yml).
+#
+# FRONTEND_DIST=folder - gotowy build frontendu; bez niego buduje go serwer.
+# ENV_FILE=plik        - domyślnie .env
 #
 # 1. kopia zdjęć i bazy   2. pobranie kodu   3. przywrócenie zdjęć
 # 4. budowanie (stara wersja nadal działa)   5. podmiana i test
@@ -13,9 +17,9 @@ BACKUP_ROOT="${BACKUP_ROOT:-../hikeup-backup}"
 API_CHECK="${API_CHECK:-http://localhost:6868/peaks}"
 WEB_CHECK="${WEB_CHECK:-http://localhost:3000/}"
 
-if [ -z "${ENV_FILE:-}" ]; then
-  if [ -f .env.production ]; then ENV_FILE=.env.production; else ENV_FILE=.env; fi
-fi
+ENV_FILE="${ENV_FILE:-.env}"
+FRONTEND_DIST="${FRONTEND_DIST:-}"
+MIN_FREE_KB=$((2 * 1024 * 1024))
 
 say() { printf '\n==> %s\n' "$*"; }
 die() { printf '\nBŁĄD: %s\n' "$*" >&2; exit 1; }
@@ -23,11 +27,16 @@ dc() { docker compose --env-file "$ENV_FILE" "$@"; }
 
 [ -f docker-compose.yml ] || die "uruchom skrypt w głównym folderze projektu"
 [ -f "$ENV_FILE" ] || die "brak pliku $ENV_FILE"
+[ -z "$FRONTEND_DIST" ] || [ -f "$FRONTEND_DIST/index.html" ] || die "brak index.html w $FRONTEND_DIST"
+[ "$(df -Pk . | awk 'NR==2 {print $4}')" -gt "$MIN_FREE_KB" ] || die "mniej niż 2 GB wolnego miejsca - przerwano, nic nie zmieniono"
 [ -n "$(dc ps -q postgres)" ] || die "baza nie działa w tym projekcie Dockera - przerwano, nic nie zmieniono"
 CURRENT_BRANCH="$(git branch --show-current)"
 [ "$CURRENT_BRANCH" = "$BRANCH" ] || die "serwer jest na gałęzi $CURRENT_BRANCH, a nie $BRANCH - podaj właściwą: deploy.sh $CURRENT_BRANCH"
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-  git status --short --untracked-files=no
+# Zdjęcia i build frontendu to nie kod: zdjęcia mają kopię, a build powstaje od nowa.
+GENERATED=("$FILES_DIR" frontend/dist)
+changes="$(git status --porcelain --untracked-files=no -- . ":!$FILES_DIR" ":!frontend/dist")"
+if [ -n "$changes" ]; then
+  echo "$changes"
   die "na serwerze są niezapisane zmiany w kodzie (lista powyżej) - przerwano, nic nie zmieniono"
 fi
 
@@ -46,6 +55,7 @@ git fetch origin "$BRANCH"
 # Git usuwa pliki, które przestał śledzić, więc zdjęcia wracają zawsze - także po błędzie.
 restore_files() { mkdir -p "$FILES_DIR"; cp -an "$BACKUP/files/." "$FILES_DIR/" || true; }
 trap restore_files EXIT
+for path in "${GENERATED[@]}"; do git checkout -q -- "$path" 2> /dev/null || true; done
 git merge --ff-only FETCH_HEAD
 restore_files
 missing="$(diff -rq "$BACKUP/files" "$FILES_DIR" | grep -F "Only in $BACKUP/files" || true)"
@@ -55,12 +65,24 @@ say "Budowanie nowej wersji (stara nadal działa)"
 declare -A IMAGE
 for service in backend frontend; do
   IMAGE[$service]="$(dc config --images | grep -E -- "-$service\$" | head -n 1)"
+  [ -n "${IMAGE[$service]}" ] || die "nie znaleziono nazwy obrazu dla $service - strona działa bez zmian"
   current="$(dc ps -q "$service")"
   if [ -n "$current" ]; then
     docker tag "$(docker inspect -f '{{.Image}}' "$current")" "${IMAGE[$service]}:rollback"
   fi
 done
-dc build backend frontend || die "budowanie nie powiodło się - strona nadal działa na starej wersji"
+build_frontend() {
+  if [ -z "$FRONTEND_DIST" ]; then dc build frontend; return; fi
+  local context
+  context="$(mktemp -d)" &&
+    cp -r "$FRONTEND_DIST" "$context/site" &&
+    cp frontend/nginx.conf "$context/nginx.conf" &&
+    printf '%s\n' 'FROM nginx:alpine' \
+      'COPY site /usr/share/nginx/html' \
+      'COPY nginx.conf /etc/nginx/conf.d/default.conf' > "$context/Dockerfile" &&
+    docker build -t "${IMAGE[frontend]}" "$context"
+}
+{ dc build backend && build_frontend; } || die "budowanie nie powiodło się - strona nadal działa na starej wersji"
 
 responds() {
   for _ in $(seq 1 30); do
@@ -71,7 +93,7 @@ responds() {
 }
 
 say "Podmiana kontenerów (baza bez zmian)"
-if dc up -d --no-deps backend frontend && responds; then
+if dc up -d --no-deps --no-build backend frontend && responds; then
   say "Gotowe. Nowa wersja działa. Kopia: $BACKUP"
   exit 0
 fi
