@@ -242,9 +242,12 @@ const MyPeaksAdd = () => {
       clearForm();
     } catch (error) {
       console.error("Błąd dodawania szczytu:", error);
+      const alreadyAdded =
+        (error as { response?: { status?: number } }).response?.status === 409;
       createToast({
-        message:
-          "Nie udało się uzyskać identyfikatora użytkownika lub szczytu.",
+        message: alreadyAdded
+          ? "Masz już ten szczyt na swojej liście."
+          : "Nie udało się dodać szczytu. Spróbuj ponownie.",
         type: "danger",
         icon: faCircleExclamation,
         timeout: 5000,

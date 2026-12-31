@@ -160,6 +160,7 @@ async function addPeakUsers(
   const query = `
     INSERT INTO user_peaks (peak_id, user_id, visited_at, description, photo_url)
     VALUES ($1, $2, NOW(), $3, $4)
+    ON CONFLICT (user_id, peak_id) DO NOTHING
     RETURNING id, peak_id, user_id, visited_at, description, photo_url;
   `;
   const values = [peakId, userId, description || null, photoUrl || null];
@@ -167,7 +168,7 @@ async function addPeakUsers(
   const rows = result.rows;
 
   if (rows.length === 0) {
-    throw new Err("Failed to add user to peak", 500);
+    throw new Err("Peak is already on your list", 409);
   }
 
   return {
@@ -337,24 +338,13 @@ async function updateUserPeakPhoto(
   peakId: number,
   photoUrl: string,
 ) {
-  // Najpierw spróbuj zaktualizować
-  const updateQuery = `
-    UPDATE user_peaks 
-    SET photo_url = $1 
-    WHERE user_id = $2 AND peak_id = $3
-    RETURNING *;
-  `;
-  let result = await db.query(updateQuery, [photoUrl, userId, peakId]);
-
-  // Jeśli nie ma rekordu, utwórz go
-  if (result.rows.length === 0) {
-    const insertQuery = `
-      INSERT INTO user_peaks (user_id, peak_id, visited_at, photo_url)
-      VALUES ($1, $2, NOW(), $3)
-      RETURNING *;
-    `;
-    result = await db.query(insertQuery, [userId, peakId, photoUrl]);
-  }
+  const result = await db.query(
+    `INSERT INTO user_peaks (user_id, peak_id, visited_at, photo_url)
+     VALUES ($1, $2, NOW(), $3)
+     ON CONFLICT (user_id, peak_id) DO UPDATE SET photo_url = EXCLUDED.photo_url
+     RETURNING *`,
+    [userId, peakId, photoUrl],
+  );
 
   return {
     data: result.rows[0],
