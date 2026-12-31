@@ -11,13 +11,13 @@ const DiscoverList = () => {
   useEffect(() => {
     const fetchTrails = async () => {
       try {
-        const response = await trailsService.getTrailsByPublic();
+        const response = await trailsService.getTrailsByPublic(1, 100);
   
         const data = response?.data?.data;
         if (Array.isArray(data)) {
           setTrails(data);
         } else {
-          console.warn("⚠️ trailsService.getTrailsByPublic() zwróciło coś innego niż tablicę:", data);
+          console.warn("⚠️ trailsService.getTrailsByPublic(1, 100) zwróciło coś innego niż tablicę:", data);
           setTrails([]); // zabezpieczenie, żeby .map nie wywalił błędu
         }
       } catch (error) {
