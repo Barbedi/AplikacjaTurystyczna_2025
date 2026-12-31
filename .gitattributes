@@ -1,2 +1,3 @@
 *.sql linguist-vendored
 backend/data/exportMain.geojson
+*.sh text eol=lf

@@ -67,8 +67,8 @@ export async function extractGPSFromImage(
       latitude = dmsToDecimal(latArray, latRef);
       longitude = dmsToDecimal(lonArray, lonRef);
     } else {
-      latitude = parseFloat(latArray);
-      longitude = parseFloat(lonArray);
+      latitude = parseFloat(String(latArray));
+      longitude = parseFloat(String(lonArray));
       
       if (isNaN(latitude) || isNaN(longitude)) {
         return null;

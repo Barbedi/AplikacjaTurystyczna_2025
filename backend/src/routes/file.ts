@@ -1,9 +1,11 @@
-import express from "express";
+import express, { NextFunction, Request, Response } from "express";
 const router = express.Router();
 import multer from "multer";
 import { verifyUser } from "../middlewares/verifyUser";
 import fs from "fs";
 import path from "path";
+import { Err } from "../Types";
+import { isSafeFilename } from "../utils/safeFilename";
 
 const FILES_DIR = process.env["FILES_DIR"] || path.join(__dirname, "../files");
 const PROFILES_DIR = path.join(FILES_DIR, "profiles");
@@ -23,6 +25,17 @@ if (!fs.existsSync(TRAILS_DIR)) {
   fs.mkdirSync(TRAILS_DIR, { recursive: true });
 }
 
+// Rozszerzenie wynika z typu pliku, a nie z nazwy podanej przez klienta.
+const ALLOWED_IMAGE_TYPES: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/jpg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/heic": ".heic",
+  "image/heif": ".heif",
+};
+const MAX_FILE_SIZE_MB = 20;
+
 const upload = multer({
   storage: multer.diskStorage({
     destination: function (req, _file, cb) {
@@ -41,11 +54,32 @@ const upload = multer({
     },
     filename: function (_req, file, cb) {
       const uniqueName = Date.now() + "-" + Math.round(Math.random() * 1e9);
-      cb(null, uniqueName + path.extname(file.originalname));
+      cb(null, uniqueName + ALLOWED_IMAGE_TYPES[file.mimetype]);
     },
   }),
-  limits: { fileSize: 50 * 1024 * 1024 },
+  fileFilter: function (_req, file, cb) {
+    if (Object.hasOwn(ALLOWED_IMAGE_TYPES, file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Err("Only JPG, PNG, WEBP and HEIC images are allowed", 400) as any);
+    }
+  },
+  limits: { fileSize: MAX_FILE_SIZE_MB * 1024 * 1024, files: 1 },
 });
+
+function sendImage(
+  res: Response,
+  dir: string,
+  filename: string,
+  notFoundMessage: string,
+) {
+  if (!isSafeFilename(filename) || !fs.existsSync(path.join(dir, filename))) {
+    res.status(404).json({ message: notFoundMessage });
+    return;
+  }
+  res.set("X-Content-Type-Options", "nosniff");
+  res.sendFile(filename, { root: path.resolve(dir) });
+}
 
 /**
  * @openapi
@@ -76,14 +110,7 @@ const upload = multer({
 
 router.get("/:file", async function (req, res, next) {
   try {
-    const filename = req.params.file;
-    const filePath = path.join(PROFILES_DIR, filename);
-
-    if (fs.existsSync(filePath)) {
-      res.sendFile(filePath);
-    } else {
-      res.status(404).json({ message: "File not found" });
-    }
+    sendImage(res, PROFILES_DIR, req.params.file, "File not found");
   } catch (err) {
     next(err);
   }
@@ -241,14 +268,7 @@ router.post(
  */
 router.get("/peaks/:file", async function (req, res, next) {
   try {
-    const filename = req.params.file;
-    const filePath = path.join(PEAKS_DIR, filename);
-
-    if (fs.existsSync(filePath)) {
-      res.sendFile(filePath);
-    } else {
-      res.status(404).json({ message: "Peak image not found" });
-    }
+    sendImage(res, PEAKS_DIR, req.params.file, "Peak image not found");
   } catch (err) {
     next(err);
   }
@@ -329,17 +349,27 @@ router.post(
  */
 router.get("/trails/:file", async function (req, res, next) {
   try {
-    const filename = req.params.file;
-    const filePath = path.join(TRAILS_DIR, filename);
-
-    if (fs.existsSync(filePath)) {
-      res.sendFile(filePath);
-    } else {
-      res.status(404).json({ message: "Trail image not found" });
-    }
+    sendImage(res, TRAILS_DIR, req.params.file, "Trail image not found");
   } catch (err) {
     next(err);
   }
+});
+
+// Błędy uploadu to błąd klienta, a nie awaria serwera.
+router.use((err: any, _req: Request, _res: Response, next: NextFunction) => {
+  if (err instanceof multer.MulterError) {
+    const tooLarge = err.code === "LIMIT_FILE_SIZE";
+    next(
+      new Err(
+        tooLarge
+          ? `File is too large (max ${MAX_FILE_SIZE_MB} MB)`
+          : err.message,
+        tooLarge ? 413 : 400,
+      ),
+    );
+    return;
+  }
+  next(err);
 });
 
 export default router;

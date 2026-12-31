@@ -3,6 +3,7 @@ import peaksService from "../services/peaks";
 import { Err } from "../Types";
 import { verifyPeakPhoto } from "../utils/verifyPeakPhoto";
 import path from "path";
+import { isSafeFilename } from "../utils/safeFilename";
 
 const FILES_DIR = process.env["FILES_DIR"] || path.join(__dirname, "../files");
 
@@ -660,34 +661,25 @@ router.patch("/:id", async (req, res, next) => {
  *         description: Server error
  */
 router.post("/verify-photo", async (req, res, next) => {
-  console.log("🔍 POST /peaks/verify-photo HIT");
-  console.log("📦 Request body:", req.body);
-  
   try {
     const { filename, peak_id } = req.body;
 
     if (!filename || !peak_id) {
-      console.log("❌ Missing parameters:", { filename, peak_id });
       res.status(400).json({ 
         message: "Missing required parameters: filename and peak_id" 
       });
       return;
     }
-    
-    console.log("✅ Parameters OK:", { filename, peak_id });
+
+    if (!isSafeFilename(filename)) {
+      throw new Err("Invalid filename", 400);
+    }
 
     // Pobierz dane szczytu
     const peakResult = await peaksService.getPeakById(peak_id);
     const peak = peakResult.data;
-    console.log("🏔️ Peak data:", { 
-      id: peak?.id, 
-      name: peak?.name, 
-      lat: peak?.latitude, 
-      lon: peak?.longitude 
-    });
 
     if (!peak || !peak.latitude || !peak.longitude) {
-      console.log("❌ Peak missing coordinates");
       res.status(404).json({ 
         message: "Peak not found or missing GPS coordinates" 
       });
@@ -696,22 +688,14 @@ router.post("/verify-photo", async (req, res, next) => {
 
     // Ścieżka do pliku zdjęcia zależna od środowiska uruchomieniowego.
     const imagePath = path.join(FILES_DIR, "peaks", filename);
-    console.log("📁 Image path:", imagePath);
 
     // Weryfikacja zdjęcia
-    console.log("🔍 Calling verifyPeakPhoto with:", {
-      imagePath,
-      peakLat: peak.latitude,
-      peakLon: peak.longitude,
-      maxDistance: 1000
-    });
     const result = await verifyPeakPhoto(
       imagePath,
       peak.latitude,
       peak.longitude,
       1000 // max 1000m
     );
-    console.log("📊 verifyPeakPhoto result:", result);
 
     res.status(200).json(result);
   } catch (error) {
