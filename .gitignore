@@ -94,7 +94,7 @@ out
 
 # Nuxt.js build / generate output
 .nuxt
-!frontend/dist
+frontend/dist/
 
 # Backend dist (build output, not for repo)
 backend/dist/
@@ -155,3 +155,9 @@ backend/dist/
 
 *.csv
 *.pdf
+# Pliki wgrywane przez użytkowników (dane, nie kod)
+app/dist/files/
+
+# Zrzuty bazy - zawierają dane osobowe
+postgresql/*.sql
+*.dump
