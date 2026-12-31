@@ -12,8 +12,8 @@ class TrailsService {
     return http.get<Trails[]>("/trails", { withCredentials: true });
   };
 
-  getTrailsByPublic = (page: number = 1) => {
-    return http.get<TrailsResponse>(`/trails?page=${page}`, {
+  getTrailsByPublic = (page: number = 1, limit: number = 5) => {
+    return http.get<TrailsResponse>(`/trails?page=${page}&limit=${limit}`, {
       withCredentials: true,
     });
   };

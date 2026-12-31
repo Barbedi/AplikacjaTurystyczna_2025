@@ -47,6 +47,7 @@ async function getPeakByUserId(userId: number, page = 1, limit = 12) {
   up.visited_at AS last_visited,
   up.description,
   up.photo_url,
+  up.verified,
   COUNT(*) OVER (PARTITION BY p.id) AS times_visited
 FROM peaks p
 JOIN user_peaks up ON p.id = up.peak_id

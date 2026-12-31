@@ -1,51 +1,96 @@
-import TrailPropose from "../../components/Manager/Trail/TrailPropose";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faMapLocationDot } from "@fortawesome/free-solid-svg-icons";
-import useAuth from "../../hooks/useAuth";
-import { experienceMap, fitnessMap, getAllowedTrailLevels } from "../../utils/proposeTrail";
-import { difficultyLabels } from "../../utils/proposeTrail";
+import { Compass, UserRoundPen } from "lucide-react";
+import { Link } from "react-router-dom";
+import EmptyState from "@/components/panel/EmptyState";
+import FavouriteButton from "@/components/panel/FavouriteButton";
+import PageHeader from "@/components/panel/PageHeader";
+import PagePagination from "@/components/panel/PagePagination";
+import QueryView from "@/components/panel/QueryView";
+import TrailCard from "@/components/panel/TrailCard";
+import { Button } from "@/components/ui/button";
+import { usePublicTrails } from "@/hooks/queries";
+import useAuth from "@/hooks/useAuth";
+import usePage from "@/hooks/usePage";
+import {
+  difficultyLabels,
+  experienceMap,
+  fitnessMap,
+  getAllowedTrailLevels,
+  mapDifficultyToNumber,
+} from "@/utils/proposeTrail";
+
+const TRAILS_PER_PAGE = 6;
 
 const Recommended = () => {
-  const { user: currentUser } = useAuth();
+  const { user } = useAuth();
+  const [page, setPage] = usePage();
+  const levels =
+    user?.level_of_experience && user.fitness_level
+      ? getAllowedTrailLevels(
+          experienceMap[user.level_of_experience],
+          fitnessMap[user.fitness_level],
+        )
+      : null;
+  const query = usePublicTrails(levels !== null);
 
-  let userLevelLabel = "Uzupełnij profil";
-  if (currentUser?.level_of_experience && currentUser.fitness_level) {
-    const [minDiff, maxDiff] = getAllowedTrailLevels(
-      experienceMap[currentUser.level_of_experience],
-      fitnessMap[currentUser.fitness_level],
+  if (!levels) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Proponowane trasy" />
+        <EmptyState
+          icon={UserRoundPen}
+          title="Uzupełnij profil, a dobierzemy trasy"
+          description="Potrzebujemy Twojego doświadczenia w górach i aktywności fizycznej."
+        >
+          <Button asChild>
+            <Link to="/dashboard/my-profile">Uzupełnij profil</Link>
+          </Button>
+        </EmptyState>
+      </div>
     );
-    userLevelLabel =
-      minDiff === maxDiff
-        ? difficultyLabels[minDiff]
-        : `${difficultyLabels[minDiff]} – ${difficultyLabels[maxDiff]}`;
   }
 
+  const [min, max] = levels;
   return (
-    <div className="flex flex-col max-w-6xl items-center justify-center w-full mx-auto mt-6 gap-y-6">
-      <div className="w-full bg-white/10 backdrop-blur-lg border border-white/20 rounded-2xl p-6 shadow-lg">
-        <div className="flex items-center gap-4 mb-4">
-          <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
-            <FontAwesomeIcon
-              icon={faMapLocationDot}
-              className="text-xl text-white"
+    <div className="space-y-6">
+      <PageHeader
+        title="Proponowane trasy"
+        description={`Poziom trudności dla Ciebie: od „${difficultyLabels[min].toLowerCase()}” do „${difficultyLabels[max].toLowerCase()}”.`}
+      />
+      <QueryView query={query}>
+        {(all) => {
+          const trails = all.filter(({ difficulty }) => {
+            const level = mapDifficultyToNumber(difficulty ?? "");
+            return level >= min && level <= max;
+          });
+          const pages = Math.ceil(trails.length / TRAILS_PER_PAGE);
+          const current = Math.min(page, Math.max(1, pages));
+
+          return trails.length === 0 ? (
+            <EmptyState
+              icon={Compass}
+              title="Nie ma jeszcze tras na Twoim poziomie"
+              description="Zajrzyj tu później albo zaplanuj własną trasę."
             />
-          </div>
-          <div>
-            <h1 className="text-3xl font-bold text-white">
-              Polecane Szlaki
-            </h1>
-            <p className="text-purple-300 text-sm mt-1">
-              Trasy dostępne na Twoim poziomie: {userLevelLabel}
-            </p>
-            <p className="text-gray-300 mt-1">
-              Rozwijaj swoje umiejętności i zdobywaj coraz trudniejsze szlaki!
-            </p>
-          </div>
-        </div>
-      </div>
-      <div className="flex flex-col items-start justify-start w-full">
-        <TrailPropose />
-      </div>
+          ) : (
+            <div className="space-y-3">
+              {trails
+                .slice(
+                  (current - 1) * TRAILS_PER_PAGE,
+                  current * TRAILS_PER_PAGE,
+                )
+                .map((trail) => (
+                  <TrailCard
+                    key={trail.id}
+                    trail={trail}
+                    to={`/dashboard/recommended/${trail.id}`}
+                    actions={<FavouriteButton trailId={trail.id} />}
+                  />
+                ))}
+              <PagePagination page={current} pages={pages} onChange={setPage} />
+            </div>
+          );
+        }}
+      </QueryView>
     </div>
   );
 };

@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import App from "./App.tsx";
 import "./index.css";
+import { ThemeProvider } from "next-themes";
 import { queryClient } from "./queryClient";
 import ToastModalProvider from "./store/ToastModalProvider.tsx";
 
@@ -18,10 +19,13 @@ window.addEventListener("vite:preloadError", (event) => {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <ToastModalProvider>
-        <App />
-      </ToastModalProvider>
-    </QueryClientProvider>
+    {/* Motyw dotyczy panelu; strony publiczne mają własny, stały wygląd. */}
+    <ThemeProvider attribute="class" enableColorScheme={false}>
+      <QueryClientProvider client={queryClient}>
+        <ToastModalProvider>
+          <App />
+        </ToastModalProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   </React.StrictMode>,
 );

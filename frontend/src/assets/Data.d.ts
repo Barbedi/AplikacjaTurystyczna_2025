@@ -46,7 +46,7 @@ export interface Trails {
   is_public?: boolean;
   submitted_at?: string | null;
   rejection_reason?: string | null;
-  features?: { id: number; name: string; weight: number }[];
+  features?: Feature[];
   main_photo?: string;
 }
 
@@ -146,8 +146,7 @@ export interface PeakCollection {
 export interface UserPeak {
   peak_id: number;
   peak_name: string;
-  user_id: number;
-  visited_at: string;
+  peak_elevation: number;
   times_visited: number;
   last_visited: string;
   description?: string;
@@ -155,14 +154,17 @@ export interface UserPeak {
   verified?: boolean;
 }
 
-export interface UserPeaks {
-  id: number;
-  user_id: number;
-  peak_id: number;
+export interface UserPeakDetails extends Peaks {
   visited_at: string;
-  photo_url?: string;
-  description?: string;
+  photo_url?: string | null;
   verified?: boolean;
+  distance_from_peak?: number | null;
+}
+
+export interface Feature {
+  id: number;
+  name: string;
+  weight: number;
 }
 
 // ===================== SHELTERS =====================

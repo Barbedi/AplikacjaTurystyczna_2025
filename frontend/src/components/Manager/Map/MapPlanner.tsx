@@ -1,406 +1,166 @@
+import { useCallback, useEffect, useState } from "react";
 import {
-  MapContainer,
-  TileLayer,
-  Marker,
-  useMapEvents,
-  LayersControl,
-  Tooltip,
   GeoJSON,
+  MapContainer,
+  Marker,
+  TileLayer,
+  Tooltip,
+  useMapEvents,
 } from "react-leaflet";
-import { useContext, useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { MAP_ATTRIBUTION, MAP_TILES_URL } from "../../../config";
-import { RoutePoint, Trails } from "../../../assets/Data";
-import SheltersMap from "./PopupShelters";
-import PlannerDashboard from "./PlannerDashboard";
-import PeaksMap from "./PopupPeaks";
-import ZoomHandler from "./ZoomHandler";
 import type { GeoJsonObject } from "geojson";
-import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
-import { usePeaks, useRoute, useShelters } from "../../../hooks/useMapData";
-import ToastModalContext from "../../../store/toast-modal-context";
-import { getErrorMessage } from "../../../utils/getErrorMessage";
-import trailsService from "../../../services/trails.service";
+import { toast } from "sonner";
+import { RoutePoint, RouteType, Trails } from "@/assets/Data";
+import { MAP_ATTRIBUTION, MAP_TILES_URL } from "@/config";
+import { usePeaks, useRoute, useShelters } from "@/hooks/useMapData";
+import { getErrorMessage } from "@/utils/getErrorMessage";
+import { hoverIcon, pointIcon, routeStyle } from "./icons";
+import { PeakMarkers, PointPosition, ShelterMarkers } from "./MapPlaces";
+import PlannerPanel from "./PlannerPanel";
+import ZoomHandler from "./ZoomHandler";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: new URL(
-    "leaflet/dist/images/marker-icon-2x.png",
-    import.meta.url,
-  ).href,
-  iconUrl: new URL("leaflet/dist/images/marker-icon.png", import.meta.url).href,
-  shadowUrl: new URL("leaflet/dist/images/marker-shadow.png", import.meta.url)
-    .href,
-});
+const TATRY: [number, number] = [49.29, 19.95];
+const PEAKS_FROM_ZOOM = 11;
+const SHELTERS_FROM_ZOOM = 12;
 
-const { BaseLayer } = LayersControl;
-
-const LocationMarker = ({
-  addPoint,
+const ClickHandler = ({
+  onClick,
 }: {
-  addPoint: (point: [number, number]) => void;
+  onClick: (position: [number, number]) => void;
 }) => {
   useMapEvents({
-    click(e) {
-      addPoint([e.latlng.lat, e.latlng.lng]);
-    },
+    click: ({ latlng }) => onClick([latlng.lat, latlng.lng]),
   });
   return null;
 };
 
-const LocationMarkerDelete = ({
-  removePointByCoordinates,
-}: {
-  removePointByCoordinates: (lat: number, lng: number) => void;
-}) => {
-  useMapEvents({
-    contextmenu(e) {
-      removePointByCoordinates(e.latlng.lat, e.latlng.lng);
-    },
-  });
-  return null;
+const getTrailPoints = (trail?: Trails): RoutePoint[] => {
+  if (trail?.points?.length) {
+    return [...trail.points]
+      .sort((a, b) => a.point_order - b.point_order)
+      .map(({ lat, lng, name, id }) => ({
+        coordinates: [lat, lng],
+        name: name || undefined,
+        type: "custom",
+        id,
+      }));
+  }
+  return (trail?.geometry?.coordinates ?? []).map(([lng, lat]) => ({
+    coordinates: [lat, lng],
+    type: "custom",
+  }));
 };
 
-const HoverMarker = ({ position }: { position: [number, number] | null }) => {
-  const hoverIcon = useMemo(
-    () =>
-      L.icon({
-        iconUrl: "https://cdn-icons-png.flaticon.com/512/684/684908.png",
-        iconSize: [25, 25],
-        iconAnchor: [12.5, 25],
-      }),
-    [],
+/** Planowanie nowej trasy albo zmiana podanej. */
+const MapPlanner = ({ trail }: { trail?: Trails }) => {
+  const [initialPoints] = useState(() => getTrailPoints(trail));
+  const [points, setPoints] = useState(initialPoints);
+  const [routeType, setRouteType] = useState<RouteType>(
+    trail?.route_type ?? "one-way",
   );
-
-  if (!position) return null;
-
-  return <Marker position={position} icon={hoverIcon} />;
-};
-
-const MapPlanner = () => {
-  const { id: trailId } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-
-  const [points, setPoints] = useState<RoutePoint[]>([]);
-  const [hoveredPoint, setHoveredPoint] = useState<number | null>(null);
-  const { data: shelters = [] } = useShelters();
+  const [zoom, setZoom] = useState(12);
   const [hoverPoint, setHoverPoint] = useState<[number, number] | null>(null);
   const { data: peaks = [] } = usePeaks();
-  const [currentZoom, setCurrentZoom] = useState<number>(12);
-  const [routeType, setRouteType] = useState<
-    "one-way" | "loop" | "back-and-forth"
-  >("one-way");
-  const { createToast } = useContext(ToastModalContext);
+  const { data: shelters = [] } = useShelters();
   const {
     data: route = null,
-    error: routeError,
-    isPlaceholderData: isRouteLoading,
-    dataUpdatedAt: routeUpdatedAt,
+    error,
+    isFetching,
+    dataUpdatedAt,
   } = useRoute(points, routeType);
-  const [editingTrail, setEditingTrail] = useState<Trails | null>(null);
-  const [, setIsLoadingTrail] = useState<boolean>(false);
-  const [isDashboardVisible, setDashboardVisible] = useState(true);
-
-  const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const ZOOM_LEVELS = {
-    PEAKS: 11,
-    SHELTERS: 12,
-    DETAILS: 14,
-  };
 
   useEffect(() => {
-    if (!trailId) return;
-    setIsLoadingTrail(true);
-    trailsService
-      .getTrailById(parseInt(trailId))
-      .then((response) => {
-        const trail = response.data;
-        setEditingTrail(trail);
-        setRouteType(trail.route_type);
-
-        if (trail.points && trail.points.length > 0) {
-          const routePoints: RoutePoint[] = trail.points
-            .sort((a, b) => a.point_order - b.point_order)
-            .map((point) => ({
-              coordinates: [point.lat, point.lng],
-              name: point.name || `Punkt ${point.point_order + 1}`,
-              type: "custom",
-              id: point.id,
-            }));
-          setPoints(routePoints);
-        } else if (trail.geometry?.coordinates) {
-          const routePoints: RoutePoint[] = trail.geometry.coordinates.map(
-            (coord: number[], index: number) => ({
-              coordinates: [coord[1], coord[0]],
-              type: "custom",
-              name: `Punkt ${index + 1}`,
-            }),
-          );
-          setPoints(routePoints);
-        }
-      })
-      .catch(console.error)
-      .finally(() => setIsLoadingTrail(false));
-  }, [trailId]);
-
-  useEffect(() => {
-    if (!routeError) return;
-    createToast({
-      message: getErrorMessage(routeError, "Nie udało się wyznaczyć trasy"),
-      icon: faTriangleExclamation,
-      type: "warning",
-    });
-  }, [routeError, createToast]);
+    if (error) {
+      toast.warning(getErrorMessage(error, "Nie udało się wyznaczyć trasy"));
+    }
+  }, [error]);
 
   const addPoint = useCallback(
-    (newPoint: [number, number]) =>
-      setPoints((prev) => [...prev, { coordinates: newPoint, type: "custom" }]),
+    (point: RoutePoint, position: PointPosition) =>
+      setPoints((previous) => {
+        if (position === "start") return [point, ...previous];
+        if (position === "end" || previous.length < 2)
+          return [...previous, point];
+        return [...previous.slice(0, -1), point, previous[previous.length - 1]];
+      }),
     [],
   );
-
   const removePoint = useCallback(
-    (indexToRemove: number) =>
-      setPoints((prev) => prev.filter((_, i) => i !== indexToRemove)),
+    (index: number) =>
+      setPoints((previous) => previous.filter((_, i) => i !== index)),
     [],
   );
-
-  const removePointAll = useCallback(() => setPoints([]), []);
-
-  const removePointByCoordinates = useCallback(
+  const handleHover = useCallback(
     (lat: number, lng: number) =>
-      setPoints((prev) =>
-        prev.filter(
-          (point) =>
-            Math.abs(point.coordinates[0] - lat) > 1e-6 ||
-            Math.abs(point.coordinates[1] - lng) > 1e-6,
-        ),
-      ),
+      setHoverPoint(Number.isNaN(lat) ? null : [lat, lng]),
     [],
   );
 
-  const addPointAtStart = useCallback(
-    (newPoint: RoutePoint) => setPoints((prev) => [newPoint, ...prev]),
-    [],
-  );
-  const addPointM = useCallback(
-    (newPoint: RoutePoint) =>
-      setPoints((prev) => {
-        if (prev.length <= 1) return [...prev, newPoint];
-        return [...prev.slice(0, -1), newPoint, prev[prev.length - 1]];
-      }),
-    [],
-  );
-  const addPointAtEnd = useCallback(
-    (newPoint: RoutePoint) => setPoints((prev) => [...prev, newPoint]),
-    [],
-  );
-  const handleHoverPoint = useCallback(
-    (lat: number | null, lng: number | null) => {
-      if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-
-      hoverTimeoutRef.current = setTimeout(() => {
-        if (
-          typeof lat === "number" &&
-          typeof lng === "number" &&
-          !isNaN(lat) &&
-          !isNaN(lng)
-        ) {
-          setHoverPoint([lat, lng]);
-        } else {
-          setHoverPoint(null);
-        }
-      }, 16);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    return () => {
-      if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-    };
-  }, []);
-
-  const handleTrailUpdated = useCallback((updatedTrail: Trails) => {
-    setEditingTrail(updatedTrail);
-
-    if (updatedTrail.points && updatedTrail.points.length > 0) {
-      const routePoints: RoutePoint[] = updatedTrail.points
-        .sort((a, b) => a.point_order - b.point_order)
-        .map((point) => ({
-          coordinates: [point.lat, point.lng],
-          name: point.name || `Punkt ${point.point_order + 1}`,
-          type: "custom",
-          id: point.id,
-        }));
-      setPoints(routePoints);
-    }
-  }, []);
-  const handleCancelEdit = useCallback(() => {
-    if (editingTrail && editingTrail.points && editingTrail.points.length > 0) {
-      const originalPoints: RoutePoint[] = editingTrail.points
-        .sort((a, b) => a.point_order - b.point_order)
-        .map((point) => ({
-          coordinates: [point.lat, point.lng],
-          name: point.name || `Punkt ${point.point_order + 1}`,
-          type: "custom",
-          id: point.id,
-        }));
-      setPoints(originalPoints);
-      setRouteType(editingTrail.route_type);
-      navigate(`/dashboard/my-routes`);
-    }
-  }, [editingTrail, navigate]);
-  const routeStyle = useMemo(
-    () => ({ color: "#9333ea", weight: 4, dashArray: "5, 5" }),
-    [],
-  );
-  const startFlagIcon = useMemo(
-    () =>
-      L.icon({
-        iconUrl: "https://cdn-icons-png.flaticon.com/512/2107/2107961.png",
-        iconSize: [30, 30],
-        iconAnchor: [2.5, 30],
-      }),
-    [],
-  );
-  const endFlagIcon = useMemo(
-    () =>
-      L.icon({
-        iconUrl: "https://cdn-icons-png.flaticon.com/512/16982/16982672.png",
-        iconSize: [30, 30],
-        iconAnchor: [2.5, 30],
-      }),
-    [],
-  );
-  const midPointIcon = useMemo(
-    () =>
-      L.icon({
-        iconUrl: "https://cdn-icons-png.flaticon.com/512/17116/17116302.png",
-        iconSize: [30, 30],
-        iconAnchor: [15, 30],
-      }),
-    [],
-  );
-
-  const pointMarkers = useMemo(
-    () =>
-      points.map((point, idx) => {
-        const [lat, lng] = point.coordinates;
-        const isStart = idx === 0;
-        const isEnd = idx === points.length - 1;
-
-        let icon;
-        if (isStart) icon = startFlagIcon;
-        else if (isEnd) icon = endFlagIcon;
-        else icon = midPointIcon;
-
-        return (
-          <Marker
-            key={`${idx}-${lat}-${lng}`}
-            position={[lat, lng]}
-            icon={icon}
-            eventHandlers={{
-              mouseover: () => setHoveredPoint(idx),
-              mouseout: () => setHoveredPoint(null),
-              contextmenu: () => removePoint(idx),
-            }}
-          >
-            {hoveredPoint === idx && (
-              <Tooltip permanent direction="top" offset={[0, -30]}>
-                {point.name
-                  ? `${point.name} (${lat.toFixed(5)}, ${lng.toFixed(5)})`
-                  : `Współrzędne: ${lat.toFixed(5)}, ${lng.toFixed(5)})`}
-                <br />
-                Kliknij prawym przyciskiem, aby usunąć
-              </Tooltip>
-            )}
-          </Marker>
-        );
-      }),
-    [
-      points,
-      hoveredPoint,
-      removePoint,
-      startFlagIcon,
-      endFlagIcon,
-      midPointIcon,
-    ],
-  );
+  const view =
+    initialPoints.length > 1
+      ? { bounds: L.latLngBounds(initialPoints.map((p) => p.coordinates)) }
+      : { center: TATRY, zoom: 12 };
 
   return (
-    <div className="w-full h-full flex flex-col rounded-lg overflow-hidden border border-white/20 shadow-lg">
-      <MapContainer
-        center={[49.29, 19.95]}
-        zoom={12}
-        scrollWheelZoom
-        className="w-full h-full"
-      >
-        <ZoomHandler onZoomChange={setCurrentZoom} />
-
-        <LayersControl position="topright">
-          <BaseLayer checked name="MapTiler Outdoor">
-            <TileLayer
-              url={MAP_TILES_URL}
-              attribution={MAP_ATTRIBUTION}
-              tileSize={512}
-              zoomOffset={-1}
+    <div className="grid gap-4 lg:h-[calc(100svh-6.5rem)] lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="h-[60svh] overflow-hidden rounded-xl border lg:h-full">
+        <MapContainer {...view} scrollWheelZoom className="h-full w-full">
+          <ZoomHandler onZoomChange={setZoom} />
+          <TileLayer
+            url={MAP_TILES_URL}
+            attribution={MAP_ATTRIBUTION}
+            tileSize={512}
+            zoomOffset={-1}
+          />
+          {zoom >= SHELTERS_FROM_ZOOM && (
+            <ShelterMarkers shelters={shelters} onAdd={addPoint} />
+          )}
+          {zoom >= PEAKS_FROM_ZOOM && (
+            <PeakMarkers peaks={peaks} onAdd={addPoint} />
+          )}
+          <ClickHandler
+            onClick={(coordinates) =>
+              addPoint({ coordinates, type: "custom" }, "end")
+            }
+          />
+          {points.map((point, index) => (
+            <Marker
+              key={`${index}-${point.coordinates}`}
+              position={point.coordinates}
+              icon={pointIcon(index, points.length)}
+              eventHandlers={{ contextmenu: () => removePoint(index) }}
+            >
+              <Tooltip direction="top" offset={[0, -30]}>
+                {point.name ?? `Punkt ${index + 1}`}
+                <br />
+                Prawy przycisk usuwa punkt
+              </Tooltip>
+            </Marker>
+          ))}
+          {route && (
+            <GeoJSON
+              key={dataUpdatedAt}
+              data={route as GeoJsonObject}
+              style={routeStyle}
             />
-          </BaseLayer>
-        </LayersControl>
-
-        {currentZoom >= ZOOM_LEVELS.SHELTERS && (
-          <SheltersMap
-            shelters={shelters}
-            addPointAtStart={addPointAtStart}
-            addPointAtEnd={addPointAtEnd}
-            addPointM={addPointM}
-          />
-        )}
-
-        {currentZoom >= ZOOM_LEVELS.PEAKS && (
-          <PeaksMap
-            peaks={peaks}
-            addPointAtStart={addPointAtStart}
-            addPointM={addPointM}
-            addPointAtEnd={addPointAtEnd}
-          />
-        )}
-
-        <LocationMarker addPoint={addPoint} />
-        <LocationMarkerDelete
-          removePointByCoordinates={removePointByCoordinates}
-        />
-        {pointMarkers}
-
-        {route && (
-          <GeoJSON
-            key={routeUpdatedAt}
-            data={route as GeoJsonObject}
-            style={routeStyle}
-          />
-        )}
-
-        <HoverMarker position={hoverPoint} />
-      </MapContainer>
-
-      <PlannerDashboard
-        visible={isDashboardVisible && points.length >= 2}
+          )}
+          {hoverPoint && <Marker position={hoverPoint} icon={hoverIcon} />}
+        </MapContainer>
+      </div>
+      <PlannerPanel
+        trail={trail}
         points={points}
+        isRouteChanged={
+          points !== initialPoints || routeType !== trail?.route_type
+        }
         route={route}
-        isRouteLoading={isRouteLoading}
-        editingTrail={editingTrail}
-        isEditing={!!trailId}
-        onHoverPoint={handleHoverPoint}
-        onRemovePoint={removePoint}
-        onRemovePointAll={removePointAll}
+        isRouteLoading={isFetching}
+        routeType={routeType}
         onRouteTypeChange={setRouteType}
-        onTrailUpdated={handleTrailUpdated}
-        onCancelEdit={handleCancelEdit}
-        onCloseDashboard={() => setDashboardVisible(false)}
+        onRemovePoint={removePoint}
+        onClear={() => setPoints([])}
+        onHoverPoint={handleHover}
       />
     </div>
   );

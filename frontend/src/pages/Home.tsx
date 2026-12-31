@@ -153,7 +153,7 @@ const Home = () => {
           <div className="flex justify-center group items-center my-10 ">
             <a
               onClick={handleClickPlanRoute}
-              className="bg-secondary rounded-2xl px-10 py-3 text-2xl font-lora cursor-pointer"
+              className="bg-brand-light rounded-2xl px-10 py-3 text-2xl font-lora cursor-pointer"
             >
               Planuj trasę
               <FontAwesomeIcon

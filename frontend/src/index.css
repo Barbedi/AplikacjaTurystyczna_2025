@@ -1,43 +1,142 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/lora";
 
-@font-face {
-  font-family: "Lora";
-  src: url(../src/assets/fonts/Lora-Regular.ttf);
+@custom-variant dark (&:is(.dark *));
+
+/* Kolory panelu: granat i błękit HikeUp. Zmieniaj je tylko tutaj. */
+:root {
+  --radius: 0.75rem;
+  --background: #f3f6fb;
+  --foreground: #0b1833;
+  --card: #ffffff;
+  --card-foreground: #0b1833;
+  --popover: #ffffff;
+  --popover-foreground: #0b1833;
+  --primary: #1f5fbf;
+  --primary-foreground: #ffffff;
+  --secondary: #e4ecf8;
+  --secondary-foreground: #16305c;
+  --muted: #e9eff8;
+  --muted-foreground: #51617d;
+  --accent: #dde8f8;
+  --accent-foreground: #16305c;
+  --destructive: #bf2f2f;
+  --success: #1f7a4d;
+  --warning: #96590c;
+  --border: #d3deed;
+  --input: #bccbe0;
+  --ring: #4c95db;
+  --sidebar: #0a1838;
+  --sidebar-foreground: #c3d2ec;
+  --sidebar-primary: #5996eb;
+  --sidebar-primary-foreground: #050c28;
+  --sidebar-accent: #1a3163;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1b2f5a;
+  --sidebar-ring: #5996eb;
 }
 
-@theme {
-  --animate-bar: progress_bar 2s linear infinite;
-  --animate-progress: progress_bar var(--duration) linear 1;
+.dark {
+  --background: #060d20;
+  --foreground: #e6edfa;
+  --card: #0d1933;
+  --card-foreground: #e6edfa;
+  --popover: #111f3e;
+  --popover-foreground: #e6edfa;
+  --primary: #72aef4;
+  --primary-foreground: #05102a;
+  --secondary: #182b52;
+  --secondary-foreground: #dbe7fb;
+  --muted: #13223f;
+  --muted-foreground: #9db0cf;
+  --accent: #1b3160;
+  --accent-foreground: #eef4ff;
+  --destructive: #f28b82;
+  --success: #6fcf9b;
+  --warning: #f0b560;
+  --border: #1f3259;
+  --input: #2c4475;
+  --ring: #72aef4;
+  --sidebar: #081127;
+}
 
-  --font-lora: "Lora", sans-serif;
-  --color-primary: #4c95db;
-  --color-secondary: #7ebcf2;
-  --color-accent: #4a5b6f;
-  --color-text: #012121;
-  --color-background: #ffffff;
+@theme inline {
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-lora: "Lora Variable", Georgia, serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Strony publiczne, do czasu ich przebudowy. */
+  --color-brand: #4a5b6f;
+  --color-brand-light: #7ebcf2;
   --color-grad1: #5996eb;
   --color-grad2: #050c28;
 }
 
-@keyframes progress_bar {
-  0% {
-    transform: translateX(-100%);
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-  100% {
-    transform: translateX(100%);
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
 }
 
-.animate-progress {
-  animation: progress_bar linear forwards;
-}
-* {
-  backface-visibility: hidden;
-  -webkit-font-smoothing: antialiased;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
-img {
-  will-change: opacity, transform;
+/* isolation: przyciski mapy nie wchodzą na okna i pasek panelu. */
+.leaflet-container {
+  font-family: inherit;
+  isolation: isolate;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--popover);
+  color: var(--popover-foreground);
 }
 
 .lazy-load {

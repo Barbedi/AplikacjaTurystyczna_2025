@@ -37,7 +37,7 @@ const ProposedRoutes = () => {
       {trails.map((trail) => (
         <div
           key={trail.id}
-          className="relative w-full flex flex-col group hover:scale-105 duration-300 h-full xl:items-center xl:text-center pb-10 bg-accent/60 rounded-2xl shadow-2xl overflow-hidden"
+          className="relative w-full flex flex-col group hover:scale-105 duration-300 h-full xl:items-center xl:text-center pb-10 bg-brand/60 rounded-2xl shadow-2xl overflow-hidden"
         >
           <div className="relative w-full h-60">
             {!loadedImages[trail.id] && (
@@ -68,7 +68,7 @@ const ProposedRoutes = () => {
             <div className="mt-auto">
               <a
                 onClick={() => handleTrailClick(trail.id)}
-                className="bg-secondary rounded-2xl px-8 py-2 text-black text-2xl font-lora cursor-pointer inline-block"
+                className="bg-brand-light rounded-2xl px-8 py-2 text-black text-2xl font-lora cursor-pointer inline-block"
               >
                 Zobacz trasę
                 <FontAwesomeIcon

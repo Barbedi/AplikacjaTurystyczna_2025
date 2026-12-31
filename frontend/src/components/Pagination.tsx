@@ -67,7 +67,7 @@ const Pagination: React.FC<PaginationProps> = ({
             onClick={() => pageChangeHandler(page)}
           >
             <span
-              className={`page-link px-3 py-1 border rounded ${page === pageData.page ? "bg-accent border-accent text-white" : "border-white text-white bg-white/30"}`}
+              className={`page-link px-3 py-1 border rounded ${page === pageData.page ? "bg-brand border-brand text-white" : "border-white text-white bg-white/30"}`}
             >
               {page}
             </span>

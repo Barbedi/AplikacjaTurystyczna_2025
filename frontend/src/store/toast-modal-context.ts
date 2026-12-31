@@ -1,8 +1,7 @@
-import { createContext, JSX } from "react";
+import { createContext } from "react";
 import { ToastProps } from "../assets/Data";
 
 interface ToastModalContextProps {
-  toast: JSX.Element | null;
   createToast: (props: ToastProps) => void;
 }
 
