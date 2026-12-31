@@ -1,5 +1,4 @@
-import { useDeferredValue, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Peaks } from "@/assets/Data";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { keys } from "@/hooks/queries";
+import { keys, usePeakSearch } from "@/hooks/queries";
 import useAction from "@/hooks/useAction";
 import useAuth from "@/hooks/useAuth";
 import filesService from "@/services/files.service";
@@ -32,13 +31,7 @@ const AddPeakDialog = ({ onClose }: { onClose: () => void }) => {
   const [description, setDescription] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
 
-  const search = useDeferredValue(name.trim());
-  const { data: results = [], isFetched } = useQuery({
-    queryKey: ["peaks", "search", search],
-    queryFn: async () =>
-      ((await peaksService.searchPeaks(search)).data.data ?? []) as Peaks[],
-    enabled: search.length >= 2 && !selected && !isNew,
-  });
+  const { data: results } = usePeakSearch(name, !selected && !isNew);
 
   const add = useAction(
     async () => {
@@ -129,7 +122,7 @@ const AddPeakDialog = ({ onClose }: { onClose: () => void }) => {
                 {selected.region && `, ${selected.region}`}
               </p>
             )}
-            {!selected && !isNew && search.length >= 2 && isFetched && (
+            {!selected && !isNew && results && (
               <ul className="max-h-48 divide-y overflow-y-auto rounded-md border">
                 {results.map((peak) => (
                   <li key={peak.id}>

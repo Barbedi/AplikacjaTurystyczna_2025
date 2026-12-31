@@ -1,3 +1,4 @@
+import { useDeferredValue } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import {
@@ -157,6 +158,17 @@ export const usePeak = (id: number) =>
       (await peaksService.getById(String(id))).data.data as Peaks,
     enabled: id > 0,
   });
+
+/** Szczyty o podanym początku lub fragmencie nazwy, od dwóch liter. */
+export const usePeakSearch = (text: string, enabled = true) => {
+  const search = useDeferredValue(text.trim());
+  return useQuery({
+    queryKey: ["peaks", "search", search],
+    queryFn: async () =>
+      ((await peaksService.searchPeaks(search)).data.data ?? []) as Peaks[],
+    enabled: enabled && search.length >= 2,
+  });
+};
 
 /** Zdobycie szczytu przez użytkownika albo null, gdy jeszcze go nie zdobył. */
 export const useUserPeak = (peakId: number) => {

@@ -99,12 +99,22 @@ const MapPlanner = ({ trail }: { trail?: Trails }) => {
 
   const view =
     initialPoints.length > 1
-      ? { bounds: L.latLngBounds(initialPoints.map((p) => p.coordinates)) }
+      ? {
+          bounds: L.latLngBounds(initialPoints.map((p) => p.coordinates)),
+          // Na szerokim ekranie prawą stronę mapy zasłania panel.
+          boundsOptions: {
+            paddingTopLeft: [40, 40] as [number, number],
+            paddingBottomRight: [window.innerWidth >= 1024 ? 440 : 40, 40] as [
+              number,
+              number,
+            ],
+          },
+        }
       : { center: TATRY, zoom: 12 };
 
   return (
-    <div className="grid gap-4 lg:h-[calc(100svh-6.5rem)] lg:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="h-[60svh] overflow-hidden rounded-xl border lg:h-full">
+    <div className="relative lg:h-[calc(100svh-3.5rem)]">
+      <div className="h-[70svh] lg:h-full">
         <MapContainer {...view} scrollWheelZoom className="h-full w-full">
           <ZoomHandler onZoomChange={setZoom} />
           <TileLayer

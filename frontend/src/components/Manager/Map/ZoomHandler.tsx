@@ -21,6 +21,13 @@ const ZoomHandler: React.FC<ZoomHandlerProps> = ({ onZoomChange }) => {
     };
   }, [map, onZoomChange]);
 
+  // Zwinięcie menu zmienia szerokość mapy bez zmiany rozmiaru okna.
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+
   return null;
 };
 

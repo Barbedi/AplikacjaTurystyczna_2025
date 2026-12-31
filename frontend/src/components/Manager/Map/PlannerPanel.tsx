@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MousePointerClick, X } from "lucide-react";
+import { cn } from "cn";
+import { ChevronDown, MousePointerClick, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -93,6 +94,7 @@ const PlannerPanel = ({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: features = [] } = useFeatures();
+  const [isOpen, setIsOpen] = useState(true);
   const [name, setName] = useState(trail?.name ?? "");
   const [description, setDescription] = useState(trail?.description ?? "");
   const [region, setRegion] = useState<Region>(
@@ -175,13 +177,32 @@ const PlannerPanel = ({
         event.preventDefault();
         save.mutate();
       }}
-      className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card"
+      className="flex flex-col overflow-hidden border-t bg-card lg:absolute lg:top-4 lg:right-4 lg:max-h-[calc(100%-3rem)] lg:w-96 lg:rounded-xl lg:border lg:shadow-lg"
     >
-      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5">
+      <div className="flex items-center justify-between gap-3 px-5 py-4">
         <h1 className="font-lora text-2xl font-semibold">
           {trail ? "Edytuj trasę" : "Zaplanuj trasę"}
         </h1>
-
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-expanded={isOpen}
+          aria-controls="planner-options"
+          onClick={() => setIsOpen(!isOpen)}
+          className="max-lg:hidden"
+        >
+          {isOpen ? "Zwiń" : "Rozwiń"}
+          <ChevronDown className={cn(isOpen && "rotate-180")} />
+        </Button>
+      </div>
+      <div
+        id="planner-options"
+        className={cn(
+          "min-h-0 flex-1 space-y-6 overflow-y-auto px-5 pb-5",
+          !isOpen && "lg:hidden",
+        )}
+      >
         <section className="space-y-2">
           <div className="flex items-center justify-between">
             <h2 className="font-medium">Punkty trasy</h2>

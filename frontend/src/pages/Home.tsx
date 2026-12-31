@@ -1,194 +1,152 @@
-import Navbar from "../components/Navbar";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faMagnifyingGlass,
-  faChevronRight,
-  faXmark,
-  faTriangleExclamation,
-} from "@fortawesome/free-solid-svg-icons";
-import PlanRoute from "../components/PlanRoute";
-import ProposedRoutes from "../components/ProposedRoutes";
-import ExploreRoutes from "../components/ExploreRoutes";
-import Footer from "../components/Footer";
-import { useNavigate } from "react-router-dom";
-import { useContext, useState, useEffect } from "react";
-import useAuth from "../hooks/useAuth";
-import peaksService from "../services/peaks.service";
-import { Peaks } from "../assets/Data";
-import ToastModalContext from "../store/toast-modal-context";
+import { Flag, Footprints, MapPin, MapPlus, Save } from "lucide-react";
+import { Link } from "react-router-dom";
+import Footer from "@/components/Footer";
+import Navbar from "@/components/Navbar";
+import PeakSearch from "@/components/home/PeakSearch";
+import RandomTrails from "@/components/home/RandomTrails";
+import { Button } from "@/components/ui/button";
 
-const Home = () => {
-  const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [delayedSearchTerm, setDelayedSearchTerm] = useState("");
-  const [showResults, setShowResults] = useState(false);
-  const [results, setResults] = useState<Peaks[]>([]);
-  const { user } = useAuth();
-  const { createToast } = useContext(ToastModalContext);
-  const handleClickPlanRoute = () => navigate("/dashboard/plan-route");
+const steps = [
+  {
+    icon: Footprints,
+    title: "Wybierz start",
+    text: "Kliknij na mapie miejsce, z którego ruszasz.",
+  },
+  {
+    icon: MapPin,
+    title: "Dodaj przystanki",
+    text: "Schronisko, szczyt albo dowolny punkt po drodze.",
+  },
+  {
+    icon: Flag,
+    title: "Wskaż metę",
+    text: "Wyznaczymy szlak, czas przejścia i sumę podejść.",
+  },
+  {
+    icon: Save,
+    title: "Zapisz trasę",
+    text: "Znajdziesz ją w swoim panelu przed wyjściem.",
+  },
+];
 
-  const clearForm = () => {
-    setSearchTerm("");
-    setResults([]);
-    setShowResults(false);
-  };
+const regions = [
+  { name: "Tatry", image: "/assets/img/home/tatry.webp" },
+  { name: "Beskid Sądecki", image: "/assets/img/home/beskid-sadecki.webp" },
+  { name: "Beskid Wyspowy", image: "/assets/img/home/beskid-wyspowy.webp" },
+];
 
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDelayedSearchTerm(searchTerm);
-    }, 300);
-
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [searchTerm]);
-  useEffect(() => {
-    if (delayedSearchTerm) {
-      peaksService
-        .searchPeaks(delayedSearchTerm)
-        .then((response) => {
-          const searchResults = Array.isArray(response.data?.data)
-            ? response.data.data
-            : [];
-          setResults(searchResults);
-          setShowResults(true);
-        })
-        .catch((error) => {
-          console.error("Error searching peaks:", error);
-          setResults([]);
-          setShowResults(false);
-        });
-    } else {
-      setResults([]);
-      setShowResults(false);
-    }
-  }, [delayedSearchTerm]);
-
-
-  const handleSelectedPeak = (peak: Peaks) => {
-    setSearchTerm(peak.name);
-    setShowResults(false);
-    if (user) {
-      navigate(`/dashboard/my-peaks/${peak.id}`, {
-        state: { peak },
-      });
-    } else {
-      navigate(`/peaks/${peak.id}`, {
-        state: { peak },
-      });
-      createToast({
-        message: "Zaloguj się, aby zobaczyć szczegóły",
-        icon: faTriangleExclamation,
-        type: "warning",
-        timeout: 5000,
-      });
-    }
-  };
-
-  return (
-    <div className="min-h-screen  pb-24 md:pb-0">
+const Home = () => (
+  <div className="min-h-screen bg-background text-foreground dark:scheme-dark">
+    <header className="relative isolate flex min-h-[min(46rem,92svh)] flex-col bg-sidebar text-white">
+      <img
+        src="/assets/img/home/hero.webp"
+        alt=""
+        fetchPriority="high"
+        className="absolute inset-0 -z-20 size-full object-cover"
+      />
+      <div className="absolute inset-0 -z-10 bg-linear-to-r from-[#050c28]/80 via-[#050c28]/40 to-transparent" />
       <Navbar />
-      <div className="relative bg-[url('/assets/img/IMG_4048.webp')] bg-cover bg-center bg-no-repeat h-[60vh] md:h-[70vh] w-[90%] mx-auto rounded-2xl shadow-xl my-3 duration-300">
-        <div className="relative z-20 flex flex-col items-start justify-center h-full px-6 md:px-16 text-white duration-300">
-          <h1 className="text-5xl md:text-6xl xl:text-7xl 2xl:text-8xl font-lora mb-6 duration-300">
-            Wędrówka marzeń?
-            <br />
-            Znajdziesz ją z<br /> HikeUp!
-          </h1>
-          <div className="relative xl:w-1/3 md:w-1/2 duration-300 font-lora">
-            <FontAwesomeIcon
-              icon={faMagnifyingGlass}
-              className="absolute left-3 top-1/2 transform -translate-y-1/2 text-white text-xl pointer-events-none duration-300"
-            />
-            <input
-              type="text"
-              placeholder="Wyszukaj szlaku lub szczytu..."
-              className="bg-white/30 text-white placeholder-white outline-none w-full rounded-4xl px-4 py-3 text-xl md:text-2xl pl-10 duration-300"
-              value={searchTerm}
-              onChange={(e) => {
-                const newValue = e.target.value;
-                setSearchTerm(newValue);
-              }}
-              onFocus={() => results.length > 0 && setShowResults(true)}
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-white"
-                onClick={clearForm}
-              >
-                <FontAwesomeIcon icon={faXmark} />
-              </button>
-            )}
-            {showResults && results.length > 0 && (
-              <div className="absolute z-[1000] w-full mt-1 bg-black/50 backdrop-blur-lg border border-white/20 rounded-md shadow-lg max-h-60 overflow-y-auto scrollbar-hidden">
-                {results.map((peak) => (
-                  <div
-                    key={peak.id}
-                    className="p-2 hover:bg-white/20 cursor-pointer text-white border-b border-white/5"
-                    onClick={() => handleSelectedPeak(peak)}
-                  >
-                    <div className="font-medium">{peak.name}</div>
-                    <div className="text-xs text-gray-300">
-                      {peak.elevation} m n.p.m. -{" "}
-                      {peak.region || "Nieznany region"}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="absolute inset-0 bg-black/40 rounded-2xl z-10"></div>
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-6 px-4 py-16 md:px-6">
+        <h1 className="font-lora text-5xl leading-tight font-semibold text-balance md:text-7xl">
+          Wędrówka marzeń?
+          <br />
+          Znajdziesz ją z&nbsp;HikeUp
+        </h1>
+        <p className="max-w-xl text-lg md:text-xl">
+          Zaplanuj trasę po szlakach Tatr i Beskidów, sprawdź czas przejścia
+          i&nbsp;zbieraj zdobyte szczyty.
+        </p>
+        <PeakSearch />
+        <Button
+          asChild
+          size="lg"
+          className="w-fit bg-sidebar-primary text-base text-sidebar-primary-foreground hover:bg-white"
+        >
+          <Link to="/dashboard/plan-route">
+            <MapPlus /> Zaplanuj trasę
+          </Link>
+        </Button>
       </div>
-      <div className="flex items-center justify-center max-w-[2330px] mx-auto px-4">
-        <div className="flex flex-col items-center text-center mt-6">
-          <div className="text-white text-3xl md:text-4xl xl:text-5xl 2xl:text-6xl font-lora mb-6 duration-300">
-            Zaplanuj trasę
-          </div>
-          <div className="text-white  text-xl md:text-2xl xl:text-3xl 2xl:text-4xl font-lora mb-12 duration-300 text-wrap md:w-2/5 ">
-            Twórz świadome i bezpieczne wyprawy dzięki przemyślanemu planowaniu.
-          </div>
-          <PlanRoute />
-          <div className="flex justify-center group items-center my-10 ">
-            <a
-              onClick={handleClickPlanRoute}
-              className="bg-brand-light rounded-2xl px-10 py-3 text-2xl font-lora cursor-pointer"
-            >
-              Planuj trasę
-              <FontAwesomeIcon
-                icon={faChevronRight}
-                className="ml-4 group-hover:translate-x-1 duration-300 transition-all "
-              />
-            </a>
-          </div>
-        </div>
-      </div>
-      <div className="flex items-center justify-center max-w-[2330px] mx-auto px-4 mb-8">
-        <div className="flex flex-col items-center text-center mt-6 w-full">
-          <div className="text-white text-3xl md:text-4xl xl:text-5xl 2xl:text-6xl font-lora mb-6 duration-300">
+    </header>
+
+    <main className="mx-auto max-w-6xl space-y-24 px-4 py-20 md:px-6">
+      <section className="space-y-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h2 className="font-lora text-3xl font-semibold md:text-4xl">
             Proponowane trasy
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 w-full h-full">
-            <ProposedRoutes />
-          </div>
+          </h2>
+          <Button asChild variant="outline">
+            <Link to="/discover">Zobacz wszystkie trasy</Link>
+          </Button>
         </div>
-      </div>
-      <div className="flex items-center justify-center max-w-[2330px] mx-auto px-4 mb-8">
-        <div className="flex flex-col items-center text-center mt-6">
-          <div className="text-white text-3xl md:text-4xl xl:text-5xl 2xl:text-6xl font-lora  duration-300">
-            Odkryj trasy w
-          </div>
-          <div className="flex flex-col items-start font-lora lg:gap-8 gap-5 w-full">
-            <ExploreRoutes />
-          </div>
+        <RandomTrails />
+      </section>
+
+      <section className="space-y-10">
+        <div className="max-w-2xl space-y-3">
+          <h2 className="font-lora text-3xl font-semibold md:text-4xl">
+            Zaplanuj trasę
+          </h2>
+          <p className="text-lg text-muted-foreground">
+            Twórz świadome i bezpieczne wyprawy dzięki przemyślanemu planowaniu.
+          </p>
         </div>
-      </div>
-      <div className="flex items-center justify-center max-w-[2330px] mx-auto px-4 pb-7">
-        <Footer />
-      </div>
-    </div>
-  );
-};
+        {/* Przerywana linia jak wyznaczona trasa na mapie w planerze. */}
+        <ol className="grid md:grid-cols-4">
+          {steps.map(({ icon: Icon, title, text }) => (
+            <li
+              key={title}
+              className="group relative flex gap-5 pb-10 last:pb-0 md:block md:pr-8 md:pb-0"
+            >
+              <span
+                aria-hidden
+                className="absolute top-12 bottom-0 left-6 border-l-3 border-dashed border-[#9333ea] group-last:hidden md:top-6 md:right-0 md:bottom-auto md:left-12 md:border-t-3 md:border-l-0 dark:border-[#b06cf5]"
+              />
+              <span className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                <Icon className="size-5" aria-hidden />
+              </span>
+              <div className="md:mt-5">
+                <h3 className="font-lora text-xl font-semibold">{title}</h3>
+                <p className="mt-1 text-muted-foreground">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <Button asChild size="lg">
+          <Link to="/dashboard/plan-route">
+            <MapPlus /> Otwórz planer
+          </Link>
+        </Button>
+      </section>
+
+      <section className="space-y-8">
+        <h2 className="font-lora text-3xl font-semibold md:text-4xl">
+          Odkryj trasy w regionie
+        </h2>
+        <ul className="grid gap-6 md:grid-cols-3">
+          {regions.map(({ name, image }) => (
+            <li key={name}>
+              <Link
+                to={`/discover/${name}`}
+                className="group relative block overflow-hidden rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring"
+              >
+                <img
+                  src={image}
+                  alt=""
+                  loading="lazy"
+                  className="aspect-4/3 w-full object-cover transition-transform duration-500 group-hover:scale-105 md:aspect-4/5"
+                />
+                <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-[#050c28]/90 to-transparent px-5 pt-20 pb-5 font-lora text-2xl font-semibold text-white">
+                  {name}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </main>
+    <Footer />
+  </div>
+);
 
 export default Home;
