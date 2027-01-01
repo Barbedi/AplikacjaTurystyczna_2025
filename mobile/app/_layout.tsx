@@ -7,7 +7,6 @@ import {
   Figtree_600SemiBold,
 } from "@expo-google-fonts/figtree";
 import { Lora_600SemiBold } from "@expo-google-fonts/lora";
-import { Ionicons } from "@expo/vector-icons";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { router, Stack } from "expo-router";
@@ -37,7 +36,6 @@ export default function RootLayout() {
   const { colors } = useTheme();
   const [themeReady, setThemeReady] = useState(false);
   const [fontsLoaded, fontError] = useFonts({
-    ...Ionicons.font,
     Figtree_400Regular,
     Figtree_500Medium,
     Figtree_600SemiBold,

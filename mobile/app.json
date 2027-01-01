@@ -7,11 +7,6 @@
     "orientation": "portrait",
     "icon": "./assets/android-chrome-512x512.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/android-chrome-512x512.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#5996eb"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.barbedi.hikeup"
@@ -56,6 +51,15 @@
           "photosPermission": "HikeUp potrzebuje dostępu do zdjęć, aby dodać je do tras, szczytów i profilu.",
           "cameraPermission": "HikeUp potrzebuje aparatu, aby zrobić zdjęcie trasy, szczytu lub profilowe.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/android-chrome-512x512.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#5996eb"
         }
       ]
     ]

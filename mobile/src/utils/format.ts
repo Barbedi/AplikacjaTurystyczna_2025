@@ -17,23 +17,23 @@ export const formatDate2 = (dateString: string): string =>
     year: "numeric",
   });
 
-export const timeAgo = (dateString: string): string => {
-  const now = new Date();
-  const past = new Date(dateString);
-  const diff = Math.floor((now.getTime() - past.getTime()) / 1000);
+/** 1 minutę, 22 minuty, 12 minut */
+const plural = (n: number, one: string, few: string, many: string) => {
+  if (n === 1) return `1 ${one}`;
+  const isFew = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+  return `${n} ${isFew ? few : many}`;
+};
 
-  if (diff < 60) {
-    return "przed chwilą";
-  } else if (diff < 3600) {
-    const minutes = Math.floor(diff / 60);
-    return `${minutes} ${minutes === 1 ? "minutę" : minutes <= 4 ? "minuty" : "minut"} temu`;
-  } else if (diff < 86400) {
-    const hours = Math.floor(diff / 3600);
-    return `${hours} ${hours === 1 ? "godzinę" : hours <= 4 ? "godziny" : "godzin"} temu`;
-  } else {
-    const days = Math.floor(diff / 86400);
-    return `${days} ${days === 1 ? "dzień" : days <= 4 ? "dni" : "dni"} temu`;
-  }
+export const timeAgo = (dateString: string): string => {
+  const minutes = Math.floor(
+    (Date.now() - new Date(dateString).getTime()) / 60_000,
+  );
+  const hours = Math.floor(minutes / 60);
+  if (minutes < 1) return "przed chwilą";
+  if (hours < 1) return `${plural(minutes, "minutę", "minuty", "minut")} temu`;
+  if (hours < 24)
+    return `${plural(hours, "godzinę", "godziny", "godzin")} temu`;
+  return `${plural(Math.floor(hours / 24), "dzień", "dni", "dni")} temu`;
 };
 
 /** 3 725 000 ms → "1:02:05" */
