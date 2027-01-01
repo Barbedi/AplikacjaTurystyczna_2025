@@ -6,8 +6,7 @@ import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import ModalAccept from "@/src/components/ModalAcpet";
 import MapInfo from "@/src/components/map/mapinfo";
-import * as FileSystem from "expo-file-system/legacy";
-import { TrackingService } from "@/src/services/tracking.service";
+import { RecordingService } from "@/src/services/recording.service";
 import { toast } from "@/src/utils/toast";
 
 const RecordSummaryScreen = () => {
@@ -41,16 +40,7 @@ const RecordSummaryScreen = () => {
   ];
 
   // ------- ZAPIS TRASY -------
-  const handleSave = async () => {
-    setIsSaving(true);
-
-    // Czyścimy pliki lokalne
-    await FileSystem.deleteAsync(FileSystem.documentDirectory + "current_route.json", { idempotent: true });
-    await FileSystem.deleteAsync(FileSystem.documentDirectory + "upload_buffer.json", { idempotent: true });
-
-    setIsSaving(false);
-    setModalVisible(true);
-  };
+  const handleSave = () => setModalVisible(true);
 
   return (
     <LinearGradient colors={["#5996eb", "#050c28"]} className="flex-1">
@@ -153,16 +143,28 @@ const RecordSummaryScreen = () => {
             visible={modalVisible}
             onCancel={() => setModalVisible(false)}
             onConfirm={async (name) => {
+              setModalVisible(false);
               if (params.routeId) {
+                setIsSaving(true);
                 try {
-                  await TrackingService.updateRoute(Number(params.routeId), { name });
-                  toast.success("Sukces", "Trasa została zapisana");
+                  const sent = await RecordingService.rename(
+                    Number(params.routeId),
+                    name,
+                  );
+                  if (sent) toast.success("Sukces", "Trasa została zapisana");
+                  else {
+                    toast.info(
+                      "Trasa zapisana w telefonie",
+                      "Wyślemy ją, gdy wróci zasięg",
+                    );
+                  }
                 } catch (e) {
-                  console.error("Failed to update route name", e);
-                  toast.error("Błąd", "Nie udało się zmienić nazwy trasy");
+                  console.error("Failed to save route", e);
+                  toast.error("Błąd", "Nie udało się zapisać trasy");
+                } finally {
+                  setIsSaving(false);
                 }
               }
-              setModalVisible(false);
               router.push("/(screen)/activity");
             }}
           />

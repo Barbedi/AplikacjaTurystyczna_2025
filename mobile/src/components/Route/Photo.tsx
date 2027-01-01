@@ -7,6 +7,9 @@ import trailsService from "@/src/services/trails.service";
 import { toast } from "@/src/utils/toast";
 import { Photo as PhotoType, Trails } from "@/src/types";
 
+// Stała, bo nowa tablica przy każdym renderze zapętla useEffect.
+const NO_PHOTOS: PhotoType[] = [];
+
 interface PhotoProps {
   trailId: number;
   initialPhotos?: PhotoType[];
@@ -14,7 +17,7 @@ interface PhotoProps {
   readOnly?: boolean;
 }
 
-const Photo = ({ trailId, initialPhotos = [], onPhotosUpdate, readOnly = false }: PhotoProps) => {
+const Photo = ({ trailId, initialPhotos = NO_PHOTOS, onPhotosUpdate, readOnly = false }: PhotoProps) => {
   const [photos, setPhotos] = useState<PhotoType[]>(initialPhotos);
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import { useFonts } from "expo-font";
 import { useEffect } from "react";
 import { View, StyleSheet } from "react-native";
@@ -6,6 +6,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Toast from "react-native-toast-message";
 import { CustomToast } from "@/src/components/CustomToast";
+import { setSessionExpiredHandler } from "@/src/config/api";
+import { toast } from "@/src/utils/toast";
 
 const toastConfig = {
   success: (props: any) => <CustomToast {...props} type="success" />,
@@ -17,9 +19,11 @@ export default function RootLayout() {
   const [fontsLoaded] = useFonts(Ionicons.font);
 
   useEffect(() => {
-    if (fontsLoaded) {
-    }
-  }, [fontsLoaded]);
+    setSessionExpiredHandler(() => {
+      toast.info("Sesja wygasła", "Zaloguj się ponownie");
+      router.replace("/login");
+    });
+  }, []);
 
   if (!fontsLoaded) {
     return null;

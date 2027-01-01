@@ -198,7 +198,11 @@ const TrailsDetails = () => {
               )}
               {isPhotosVisible && (
                 <View className=" w-full items-center">
-                  <Photo />
+                  <Photo
+                    trailId={trail?.id || 0}
+                    initialPhotos={trail?.photos}
+                    readOnly
+                  />
                 </View>
               )}
             </View>

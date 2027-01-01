@@ -1,5 +1,12 @@
 import React, { useEffect } from "react";
-import { View, StyleSheet, Pressable, Text } from "react-native";
+import {
+  Alert,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import {
   MapView,
   Camera,
@@ -19,7 +26,9 @@ import { getAuthenticatedUser } from "../../src/config/api";
 import { toast } from "../../src/utils/toast";
 
 const RecordScreen = () => {
-  const { startRecording, stopRecording } = useRouteRecorder();
+  const { startRecording, pauseRecording, resumeRecording, stopRecording } =
+    useRouteRecorder();
+  const [isBusy, setIsBusy] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [userId, setUserId] = useState<number | null>(null);
@@ -27,7 +36,6 @@ const RecordScreen = () => {
   const [coordinates, setCoordinates] = useState<number[][]>([]);
   const [distance, setDistance] = useState(0);
   const router = useRouter();
-  let timer: ReturnType<typeof setTimeout>;
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -53,21 +61,16 @@ const RecordScreen = () => {
     })();
   }, []);
 
+  // Liczone z zegara, bo przy wyłączonym ekranie system wstrzymuje timery.
   useEffect(() => {
-    if (isPlaying && !isPaused) {
-      timer = setInterval(() => {
-        setDuration((prev) => prev + 1);
-      }, 1000);
-    } else {
-      if (timer) {
-        clearInterval(timer);
-      }
-    }
-    return () => {
-      if (timer) {
-        clearInterval(timer);
-      }
-    };
+    if (!isPlaying || isPaused) return;
+    const startedAt = Date.now() - duration * 1000;
+    const timer = setInterval(
+      () => setDuration(Math.floor((Date.now() - startedAt) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+    // duration celowo pominięte: liczy się tylko wartość z chwili startu
   }, [isPlaying, isPaused]);
 
   // Live Location Tracking for UI
@@ -151,39 +154,74 @@ const RecordScreen = () => {
   };
 
   const handleStart = async () => {
+    if (isBusy) return;
     if (!userId) {
-      console.error("No user ID available");
+      toast.error("Błąd", "Sprawdź połączenie i spróbuj ponownie");
       return;
     }
 
-    if (isPaused) {
-      setIsPaused(false);
-      return;
-    }
-
+    setIsBusy(true);
     try {
-      await startRecording(userId, "Trasa " + new Date().toLocaleString());
-      setIsPlaying(true);
-      setIsPaused(false);
+      if (isPaused) {
+        await resumeRecording();
+        setIsPaused(false);
+        return;
+      }
+
+      const name = "Trasa " + new Date().toLocaleString("pl-PL");
+      if (!(await startRecording(userId, name))) {
+        Alert.alert(
+          "Potrzebna zgoda na lokalizację",
+          "Aby nagrywać trasę także przy wyłączonym ekranie, ustaw dostęp do lokalizacji na „Zawsze”.",
+          [
+            { text: "Anuluj", style: "cancel" },
+            { text: "Otwórz ustawienia", onPress: () => Linking.openSettings() },
+          ],
+        );
+        return;
+      }
       setDuration(0);
       setCoordinates([]);
       setDistance(0);
+      setIsPlaying(true);
     } catch (error) {
       console.error("Failed to start recording:", error);
-      toast.error("Błąd", "Nie udało się rozpocząć nagrywania trasy");
+      toast.error(
+        "Nie udało się rozpocząć nagrywania",
+        "Na starcie potrzebne jest połączenie z internetem",
+      );
+    } finally {
+      setIsBusy(false);
     }
   };
 
-  const handlePause = () => {
-    setIsPaused(true);
+  const handlePause = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    try {
+      await pauseRecording();
+      setIsPaused(true);
+    } catch (error) {
+      console.error("Failed to pause recording:", error);
+      toast.error("Błąd", "Nie udało się wstrzymać nagrywania");
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   const handleStop = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
     try {
       const summary = await stopRecording();
       setIsPlaying(false);
       setIsPaused(false);
-      if (timer) clearInterval(timer);
+      if (summary.unsent > 0) {
+        toast.info(
+          "Brak zasięgu",
+          "Trasa jest bezpieczna w telefonie. Wyślemy ją później.",
+        );
+      }
 
       router.push({
         pathname: "/record-summary",
@@ -192,7 +230,8 @@ const RecordScreen = () => {
           elevation_gain: summary.elevation_gain,
           elevation_loss: summary.elevation_loss,
           duration: duration * 1000,
-          avg_speed: summary.avg_speed,
+          avg_speed:
+            duration > 0 ? summary.distance / 1000 / (duration / 3600) : 0,
           routeId: summary.routeId,
           // We don't pass points here, they are in the file
         },
@@ -200,6 +239,8 @@ const RecordScreen = () => {
     } catch (error) {
       console.error("Failed to stop recording:", error);
       toast.error("Błąd", "Nie udało się zatrzymać nagrywania trasy");
+    } finally {
+      setIsBusy(false);
     }
   };
 
