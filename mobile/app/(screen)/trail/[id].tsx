@@ -16,6 +16,7 @@ import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
 import { Stat } from "@/src/components/ui/Stat";
 import { Heading, Text } from "@/src/components/ui/Text";
 import { useProfile, useTrail } from "@/src/hooks/queries";
+import { useRefresh } from "@/src/hooks/useRefresh";
 import communitytrailsService from "@/src/services/communitytrails.service";
 import { formatDate2, formatMinutes } from "@/src/utils/format";
 import { getRouteTypeLabel } from "@/src/utils/routeTypeLabels";
@@ -35,13 +36,7 @@ export default function TrailScreen() {
     useState<(typeof sections)[number]["value"]>("map");
   const [shareVisible, setShareVisible] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const refresh = async () => {
-    setRefreshing(true);
-    await refetch();
-    setRefreshing(false);
-  };
+  const refresh = useRefresh(refetch);
 
   const share = async (description: string) => {
     setSharing(true);
@@ -75,7 +70,7 @@ export default function TrailScreen() {
   const isMine = !!user && String(trail.created_by) === String(user.id);
 
   return (
-    <Screen withHeader refreshing={refreshing} onRefresh={refresh}>
+    <Screen withHeader {...refresh}>
       <Stack.Screen options={{ title: trail.name }} />
 
       <View className="gap-3">

@@ -19,11 +19,10 @@ const titles = {
   "activity/index": "Moje aktywności",
   "activity/[id]": "Aktywność",
   "peaks/index": "Moje szczyty",
+  "peaks/add": "Dodaj szczyt",
   "peaks/[id]": "Szczyt",
   "crown/index": "Korony gór",
-  "crown/polish": "Korona Gór Polski",
-  "crown/sadecki": "Korona Beskidu Sądeckiego",
-  "crown/[id]": "Szczyt",
+  "crown/[name]": "Korona",
   "shared/index": "Społeczność",
   "shared/[id]": "Udostępniona trasa",
 };

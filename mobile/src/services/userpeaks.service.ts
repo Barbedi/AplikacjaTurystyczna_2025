@@ -1,8 +1,9 @@
 import { api } from "@/src/config/api";
 
 class UserPeaksService {
-  getUserPeaks = (userId: number, page: number = 1) => {
-    return api.get(`/peaks/users/${userId}?page=${page}`);
+  /** Bez limitu backend oddaje tylko 12 szczytów. */
+  getUserPeaks = (userId: number) => {
+    return api.get(`/peaks/users/${userId}`, { params: { limit: 200 } });
   };
   addPeakUsers = (
     peakId: number,

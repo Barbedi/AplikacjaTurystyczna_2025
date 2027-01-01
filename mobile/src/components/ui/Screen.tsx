@@ -26,6 +26,7 @@ export const Screen = ({
       <ScrollView
         contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 24 }}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
         refreshControl={
           onRefresh && (

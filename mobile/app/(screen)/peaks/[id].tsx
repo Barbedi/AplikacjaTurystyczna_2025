@@ -1,203 +1,140 @@
-import { useLocalSearchParams, useRouter, useNavigation } from "expo-router";
-import { View, Text, Pressable, ScrollView, Image } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useState, useContext } from "react";
-import peaksService from "@/src/services/peaks.service";
-import userpeaksService from "@/src/services/userpeaks.service";
-import filesService from "@/src/services/file.service";
-import { SafeAreaView } from "react-native-safe-area-context";
-import FontAwesome6 from "@expo/vector-icons/build/FontAwesome6";
-import { Peaks, UserPeak } from "@/src/types";
+import { useState } from "react";
+import { View } from "react-native";
+import { Image } from "expo-image";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { ImageIcon, Plus } from "lucide-react-native";
 import MapInfo from "@/src/components/map/mapinfo";
-import { getAuthenticatedUser } from "@/src/config/api";
-import useGetUsers from "@/src/hooks/useGetUser";
-import { formatDate } from "@/src/utils/format";
-const PeakDetails = () => {
-  const navigation = useNavigation();
-  const { id } = useLocalSearchParams();
+import PeakStatus from "@/src/components/peak/PeakStatus";
+import { Button } from "@/src/components/ui/Button";
+import { Card, Skeleton } from "@/src/components/ui/Card";
+import { EmptyState } from "@/src/components/ui/EmptyState";
+import { ErrorState } from "@/src/components/ui/ErrorState";
+import { Screen } from "@/src/components/ui/Screen";
+import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
+import { Stat } from "@/src/components/ui/Stat";
+import { Heading, Text } from "@/src/components/ui/Text";
+import { usePeak, usePeakVisit } from "@/src/hooks/queries";
+import { useRefresh } from "@/src/hooks/useRefresh";
+import filesService from "@/src/services/file.service";
+import { formatDate2 } from "@/src/utils/format";
 
-  const [peak, setPeak] = useState<Peaks>();
-  const [userPeak, setUserPeak] = useState<UserPeak>();
-  const [isMapVisible, setIsMapVisible] = useState(true);
-  const { getUserByEmail, usersData, loading: userLoading } = useGetUsers();
+const sections = [
+  { value: "map", label: "Mapa" },
+  { value: "photo", label: "Zdjęcie" },
+] as const;
 
-  useEffect(() => {
-    const loadUser = async () => {
-      try {
-        const authData = await getAuthenticatedUser();
-        if (authData?.user?.email) {
-          await getUserByEmail(authData.user.email);
-        }
-      } catch (error) {
-        console.error("Błąd ładowania użytkownika:", error);
-      }
-    };
+export default function PeakScreen() {
+  const router = useRouter();
+  const peakId = Number(useLocalSearchParams<{ id: string }>().id);
+  const { data: peak, isError, refetch } = usePeak(peakId);
+  const visitQuery = usePeakVisit(peakId);
+  const [section, setSection] =
+    useState<(typeof sections)[number]["value"]>("map");
+  const refresh = useRefresh(() =>
+    Promise.all([refetch(), visitQuery.refetch()]),
+  );
 
-    loadUser();
-  }, [getUserByEmail]);
+  if (!peak) {
+    return (
+      <Screen withHeader>
+        {isError ? (
+          <ErrorState title="Nie udało się wczytać szczytu" onRetry={refetch} />
+        ) : (
+          <>
+            <Skeleton className="h-20" />
+            <Skeleton className="h-24" />
+            <Skeleton className="h-96" />
+          </>
+        )}
+      </Screen>
+    );
+  }
 
-  const currentUser = usersData?.[0]?.[0];
-  useEffect(() => {
-    const fetchPeak = async () => {
-      try {
-        const res = await peaksService.getById(id as string);
-        setPeak(res.data.data);
-
-        navigation.setOptions({ title: res.data.data.name || "Szczyt" });
-      } catch (error) {
-        console.error("Błąd pobierania szczytu:", error);
-      }
-    };
-
-    if (id) fetchPeak();
-  }, [id]);
-  useEffect(() => {
-    const fetchUserPeak = async () => {
-      if (!currentUser?.id || !id) return;
-
-      try {
-        const res = await userpeaksService.getUserPeakById(
-          currentUser.id,
-          Number(id),
-        );
-        setUserPeak(res.data.data);
-      } catch (error) {
-        console.log("Brak zdobycia użytkownika.");
-      }
-    };
-
-    fetchUserPeak();
-  }, [id, currentUser?.id]);
-
-  if (!peak)
-    return <Text className="text-white text-center mt-10">Ładowanie...</Text>;
+  // undefined: jeszcze nie wiadomo, null: szczyt niezdobyty
+  const visit = visitQuery.data;
 
   return (
-    <LinearGradient colors={["#5996eb", "#050c28"]} className="flex-1">
-      <SafeAreaView edges={["bottom", "left", "right"]} className="flex-1">
-        <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: 20,
-            paddingTop: 10,
-            paddingBottom: 20,
-            flexGrow: 1,
-          }}
-          showsVerticalScrollIndicator={false}
-        >
-          <View className="flex justify-center items-center">
-            <FontAwesome6 name="mountain" size={90} color="#ffffff" />
+    <Screen withHeader {...refresh}>
+      <Stack.Screen options={{ title: peak.name }} />
 
-            <View className="w-full mt-6">
-              <Text className="text-white text-lg font-bold mb-4 ml-1">
-                Informacje o szczycie
-              </Text>
+      <View className="gap-3">
+        <Heading className="text-2xl">{peak.name}</Heading>
+        <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
+          {visit !== undefined && (
+            <PeakStatus visited={!!visit} verified={visit?.verified} />
+          )}
+          {peak.region && (
+            <Text className="text-sm text-muted-foreground">{peak.region}</Text>
+          )}
+        </View>
+        {visitQuery.isError && (
+          <Text className="text-sm text-destructive">
+            Nie udało się sprawdzić, czy masz już ten szczyt.
+          </Text>
+        )}
+      </View>
 
-              <View className="flex-row flex-wrap justify-between gap-y-4">
-                <View className="w-[48%] bg-white/10 p-4 rounded-2xl items-center border border-white/5">
-                  <FontAwesome6 name="mountain" size={20} color="#60a5fa" />
-                  <Text className="text-white/60 text-xs uppercase">
-                    Wysokość
-                  </Text>
-                  <Text className="text-white text-lg font-bold">
-                    {peak.elevation} m
-                  </Text>
-                </View>
-                <View className="w-[48%] bg-white/10 p-4 rounded-2xl items-center border border-white/5">
-                  <FontAwesome6
-                    name="map-location-dot"
-                    size={20}
-                    color="#c084fc"
-                  />
-                  <Text className="text-white/60 text-xs uppercase">
-                    Region
-                  </Text>
-                  <Text className="text-white text-lg font-bold">
-                    {peak.region}
-                  </Text>
-                </View>
-                <View className="w-[48%] bg-white/10 p-4 rounded-2xl items-center border border-white/5">
-                  <FontAwesome6 name="trophy" size={20} color="#facc15" />
-                  <Text className="text-white/60 text-xs uppercase">
-                    Status
-                  </Text>
-                  <Text className="text-white text-lg font-bold">
-                    {userPeak ? "Zdobyty" : "Niezdobyty"}
-                  </Text>
-                </View>
-                <View className="w-[48%] bg-white/10 p-4 rounded-2xl items-center border border-white/5">
-                  <FontAwesome6 name="calendar" size={20} color="#4ade80" />
-                  <Text className="text-white/60 text-xs uppercase">Data</Text>
-                  <Text className="text-white text-lg font-bold">
-                    {formatDate(userPeak?.visited_at as string) ?? "Brak"}
-                  </Text>
-                </View>
-              </View>
-            </View>
-            {userPeak?.description && (
-              <View className="mt-5 w-full bg-white/10 rounded-2xl p-4 border border-white/20">
-                <View className="flex-row items-center gap-2 mb-3">
-                  <FontAwesome6 name="comment" size={16} color="#60a5fa" />
-                  <Text className="text-white font-bold text-lg">
-                    Mój komentarz
-                  </Text>
-                </View>
-                <Text className="text-white/90 leading-6">
-                  {userPeak.description}
-                </Text>
-              </View>
-            )}
-            <View className="flex-row gap-5 mt-5 w-full justify-center p-2">
-              <Pressable
-                className={`w-1/2 py-2  rounded-lg ${isMapVisible ? "bg-white/10 border border-white/20" : ""}`}
-                onPress={() => setIsMapVisible(true)}
-              >
-                <Text className="text-xl text-center font-semibold text-white">
-                  Mapa
-                </Text>
-              </Pressable>
+      <View className="flex-row flex-wrap gap-4">
+        <Stat label="Wysokość" value={`${peak.elevation} m`} />
+        {visit && (
+          <Stat
+            label="Zdobyty"
+            value={visit.visited_at ? formatDate2(visit.visited_at) : "—"}
+          />
+        )}
+        {visit?.distance_from_peak != null && (
+          <Stat
+            label="Zdjęcie od szczytu"
+            value={`${visit.distance_from_peak} m`}
+          />
+        )}
+      </View>
 
-              <Pressable
-                className={`w-1/2 py-2 rounded-lg ${!isMapVisible ? "bg-white/10 border border-white/20" : ""}`}
-                onPress={() => setIsMapVisible(false)}
-              >
-                <Text className="text-xl text-center font-semibold text-white">
-                  Zdjęcie
-                </Text>
-              </Pressable>
-            </View>
+      {visit === null && (
+        <Button
+          title="Dodaj do zdobytych"
+          icon={Plus}
+          onPress={() => router.push(`/(screen)/peaks/add?peakId=${peak.id}`)}
+        />
+      )}
 
-            <View className="mt-5 w-full h-[490px]">
-              {isMapVisible ? (
-                <View className="flex-1 rounded-2xl overflow-hidden">
-                  <MapInfo
-                    peakCoordinate={
-                      peak.longitude && peak.latitude
-                        ? [peak.longitude, peak.latitude]
-                        : undefined
-                    }
-                  />
-                </View>
-              ) : userPeak?.photo_url ? (
-                <Image
-                  source={{
-                    uri: filesService.getPeakImgUrl(userPeak.photo_url),
-                  }}
-                  className="w-full h-full rounded-2xl"
-                  resizeMode="cover"
-                />
-              ) : (
-                <View className="bg-white/10 p-5 rounded-2xl h-full justify-center items-center">
-                  <Text className="text-white text-center">
-                    Nie dodano zdjęcia
-                  </Text>
-                </View>
-              )}
-            </View>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </LinearGradient>
+      {visit?.description && (
+        <Card className="gap-2">
+          <Heading>Moja notatka</Heading>
+          <Text>{visit.description}</Text>
+        </Card>
+      )}
+
+      <View className="gap-4">
+        <SegmentedControl
+          label="Informacje o szczycie"
+          options={[...sections]}
+          value={section}
+          onChange={setSection}
+        />
+        {section === "map" && (
+          <Card className="h-96 overflow-hidden p-0">
+            <MapInfo peakCoordinate={[peak.longitude, peak.latitude]} />
+          </Card>
+        )}
+        {section === "photo" &&
+          (visit?.photo_url ? (
+            <Image
+              source={{ uri: filesService.getPeakImgUrl(visit.photo_url) }}
+              style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 12 }}
+              contentFit="cover"
+              accessibilityLabel={`Moje zdjęcie: ${peak.name}`}
+            />
+          ) : (
+            <EmptyState icon={ImageIcon} title="Brak zdjęcia" />
+          ))}
+        {visit && !visit.verified && (
+          <Text className="text-sm text-muted-foreground">
+            Wejście potwierdzisz zdjęciem z GPS na stronie internetowej HikeUp.
+            Do koron liczą się tylko potwierdzone szczyty.
+          </Text>
+        )}
+      </View>
+    </Screen>
   );
-};
-
-export default PeakDetails;
+}

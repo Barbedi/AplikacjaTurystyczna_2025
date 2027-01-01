@@ -4,7 +4,8 @@ import { Text } from "@/src/components/ui/Text";
 
 interface CrownProgressProps {
   title: string;
-  href: Href;
+  /** Bez adresu to sam pasek postępu. */
+  href?: Href;
   crown?: { visited: number; all: number; percent: number };
 }
 
@@ -13,9 +14,10 @@ const CrownProgress = ({ title, href, crown }: CrownProgressProps) => {
   const { visited = 0, all = 0, percent = 0 } = crown ?? {};
   return (
     <Pressable
-      accessibilityRole="link"
+      accessibilityRole={href ? "link" : "progressbar"}
       accessibilityLabel={`${title}: ${visited} z ${all}`}
-      onPress={() => router.push(href)}
+      disabled={!href}
+      onPress={() => href && router.push(href)}
       className="gap-2 py-1 active:opacity-70"
     >
       <View className="flex-row items-baseline justify-between gap-3">

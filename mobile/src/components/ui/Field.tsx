@@ -1,5 +1,6 @@
 import { TextInput, TextInputProps, View } from "react-native";
 import { useTheme } from "@/src/theme";
+import { cn } from "@/src/utils/cn";
 import { Text } from "./Text";
 
 interface FieldProps extends TextInputProps {
@@ -7,7 +8,7 @@ interface FieldProps extends TextInputProps {
 }
 
 /** Pole formularza z podpisem. */
-export const Field = ({ label, ...props }: FieldProps) => {
+export const Field = ({ label, multiline, ...props }: FieldProps) => {
   const { colors, isDark } = useTheme();
   return (
     <View className="gap-2">
@@ -17,7 +18,12 @@ export const Field = ({ label, ...props }: FieldProps) => {
         placeholderTextColor={colors["muted-foreground"]}
         selectionColor={colors.primary}
         keyboardAppearance={isDark ? "dark" : "light"}
-        className="h-12 rounded-lg border border-input bg-card px-4 font-sans text-foreground focus:border-ring"
+        multiline={multiline}
+        textAlignVertical={multiline ? "top" : "center"}
+        className={cn(
+          "rounded-lg border border-input bg-card px-4 font-sans text-foreground focus:border-ring",
+          multiline ? "h-28 py-3" : "h-12",
+        )}
         // Bez klasy text-base: jej lineHeight przesuwa tekst w polu na iOS.
         style={{ fontSize: 16 }}
         {...props}

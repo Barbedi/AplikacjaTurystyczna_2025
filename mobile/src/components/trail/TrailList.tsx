@@ -1,7 +1,7 @@
-import { useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import { Skeleton } from "@/src/components/ui/Card";
 import { ErrorState } from "@/src/components/ui/ErrorState";
+import { useRefresh } from "@/src/hooks/useRefresh";
 import { useTheme } from "@/src/theme";
 import { Trails } from "@/src/types";
 import TrailCard from "./TrailCard";
@@ -22,13 +22,7 @@ interface TrailListProps {
 /** Ekran z listą tras: ładowanie, błąd, pusta lista i odświeżanie. */
 const TrailList = ({ query, empty, header, renderAction }: TrailListProps) => {
   const { colors } = useTheme();
-  const [refreshing, setRefreshing] = useState(false);
-
-  const refresh = async () => {
-    setRefreshing(true);
-    await query.refetch();
-    setRefreshing(false);
-  };
+  const { refreshing, onRefresh } = useRefresh(query.refetch);
 
   let placeholder = empty;
   if (!query.data) {
@@ -58,7 +52,7 @@ const TrailList = ({ query, empty, header, renderAction }: TrailListProps) => {
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
-          onRefresh={refresh}
+          onRefresh={onRefresh}
           tintColor={colors.primary}
           colors={[colors.primary]}
         />

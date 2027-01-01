@@ -1,4 +1,5 @@
 import { useDeferredValue } from "react";
+import { isAxiosError } from "axios";
 import {
   queryOptions,
   useMutation,
@@ -13,12 +14,14 @@ import peaksService from "../services/peaks.service";
 import statisticsService from "../services/statictic.service";
 import trailsService from "../services/trails.service";
 import usersService from "../services/user.service";
+import userpeaksService from "../services/userpeaks.service";
 import {
   CurrentWeather,
   FavoriteTrails,
   ForecastItem,
   Peaks,
   TrailsResponse,
+  UserPeak,
   Users,
 } from "../types";
 import { toast } from "../utils/toast";
@@ -128,6 +131,78 @@ export const usePublicTrails = () =>
     queryKey: ["trails", "public"],
     queryFn: async () =>
       (await trailsService.getAllPublicTrails()).data as TrailsResponse,
+    staleTime: 5 * 60_000,
+  });
+
+export const useAllPeaks = () =>
+  useQuery({
+    queryKey: ["peaks", "all"],
+    queryFn: async () => (await peaksService.getAll()).data.data as Peaks[],
+    staleTime: 5 * 60_000,
+  });
+
+export const usePeak = (peakId: number) =>
+  useQuery({
+    queryKey: ["peaks", "details", peakId],
+    queryFn: async () =>
+      (await peaksService.getById(String(peakId))).data.data as Peaks,
+    enabled: peakId > 0,
+  });
+
+/** Zdobyte szczyty, od ostatniego. */
+export const useMyPeaks = () => {
+  const profile = useProfile();
+  const userId = profile.data?.id;
+  const peaks = useQuery({
+    queryKey: ["peaks", "mine", userId],
+    queryFn: async () => {
+      const response = await userpeaksService.getUserPeaks(userId!);
+      return (response.data.data as UserPeak[]).sort((a, b) =>
+        (b.last_visited ?? "").localeCompare(a.last_visited ?? ""),
+      );
+    },
+    enabled: !!userId,
+  });
+  return {
+    data: peaks.data,
+    isError: profile.isError || peaks.isError,
+    refetch: () => (userId ? peaks.refetch() : profile.refetch()),
+  };
+};
+
+/** Wejście użytkownika na szczyt albo `null`, gdy jeszcze tam nie był. */
+export const usePeakVisit = (peakId: number) => {
+  const userId = useProfile().data?.id;
+  return useQuery({
+    queryKey: ["peaks", "visit", peakId, userId],
+    queryFn: async () => {
+      try {
+        const response = await userpeaksService.getUserPeakById(
+          userId!,
+          peakId,
+        );
+        return response.data.data as UserPeak;
+      } catch (error) {
+        if (isAxiosError(error) && error.response?.status === 404) return null;
+        throw error;
+      }
+    },
+    enabled: !!userId,
+  });
+};
+
+export type CrownName = "polish" | "sadecki";
+
+export const useCrownPeaks = (crown: CrownName) =>
+  useQuery({
+    queryKey: ["peaks", "crown", crown],
+    queryFn: async () => {
+      const response =
+        crown === "polish"
+          ? await peaksService.getCrownPoland(1, true)
+          : await peaksService.getCrownBeskid(1, true);
+      return response.data.data as Peaks[];
+    },
     staleTime: 5 * 60_000,
   });
 
