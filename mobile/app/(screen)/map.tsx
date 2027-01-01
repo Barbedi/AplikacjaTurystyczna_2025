@@ -8,7 +8,7 @@ import {
   ShapeSource,
   LineLayer,
   CircleLayer,
-} from "@maplibre/maplibre-react-native";
+} from "@/src/components/map/maplibre";
 import { mapTiles } from "@/src/config/map";
 import { Shelters, Peaks } from "../../src/types";
 import BottomSheet from "@gorhom/bottom-sheet";

@@ -13,9 +13,10 @@ const images = {
 const CrownScreen = () => {
   const router = useRouter();
   useEffect(() => {
-    Image.prefetch(Image.resolveAssetSource(images.kgp).uri);
-    Image.prefetch(Image.resolveAssetSource(images.kbs).uri);
-    Image.prefetch(Image.resolveAssetSource(images.kbw).uri);
+    Object.values(images).forEach((image) => {
+      const uri = Image.resolveAssetSource(image)?.uri;
+      if (uri) Image.prefetch(uri);
+    });
   }, []);
 
   return (

@@ -3,7 +3,6 @@
   "compilerOptions": {
     "strict": true,
     "skipLibCheck": true,
-    "baseUrl": ".",
     "types": ["react", "react-native"],
     "paths": {
       "@/*": ["./*"]

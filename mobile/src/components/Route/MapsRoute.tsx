@@ -8,7 +8,7 @@ import {
   ShapeSource,
   CircleLayer,
   LineLayer,
-} from "@maplibre/maplibre-react-native";
+} from "@/src/components/map/maplibre";
 import { mapTiles } from "@/src/config/map";
 import { TrailPoint, Trails } from "../../types";
 

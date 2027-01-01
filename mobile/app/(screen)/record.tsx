@@ -15,7 +15,7 @@ import {
   ShapeSource,
   LineLayer,
   UserLocation,
-} from "@maplibre/maplibre-react-native";
+} from "@/src/components/map/maplibre";
 import { mapTiles } from "@/src/config/map";
 import { useState } from "react";
 import FontAwesome6 from "@expo/vector-icons/build/FontAwesome6";

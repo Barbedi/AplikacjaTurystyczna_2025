@@ -25,7 +25,7 @@ type TabBarProps = Parameters<
   NonNullable<React.ComponentProps<typeof Tabs>["tabBar"]>
 >[0];
 
-const TabBar = ({ state, navigation }: TabBarProps) => {
+const TabBar = ({ state, navigateToTab }: TabBarProps) => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -68,7 +68,10 @@ const TabBar = ({ state, navigation }: TabBarProps) => {
             <Pressable
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              onPress={() => navigation.navigate(name)}
+              onPress={() => {
+                const route = state.routes.find((r) => r.name === name);
+                if (route) navigateToTab(route.key);
+              }}
               className="min-h-12 flex-1 items-center justify-center gap-1 active:opacity-70"
             >
               <Icon
