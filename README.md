@@ -78,7 +78,7 @@ docker compose -f docker-compose.test.yml down -v
 Nie potrzebuje Dockera. Na komputerze z aplikacją (np. na Macu) wystarczy Node,
 a backend może działać na innym komputerze w tej samej sieci Wi-Fi.
 
-Wymagania na Macu: Xcode 16.1+, Node 20.19+ i CocoaPods.
+Wymagania na Macu: Xcode 16.1+, Node 22.13+ (lub 24.3+) i CocoaPods.
 
 ```bash
 cd mobile
@@ -91,7 +91,7 @@ Adres backendu sprawdzisz przez `curl http://<IP>:6868` - powinno odpowiedzieć
 „Witaj na HikeUP”. Po zmianie `.env` uruchom `npx expo start --clear`.
 Po zmianie `app.json` lub pakietów: `npx expo prebuild --clean`, a potem `npx expo run:ios`.
 
-Expo Go nie wystarczy, bo mapy wymagają zbudowanej aplikacji.
+W Expo Go aplikacja też się uruchomi, ale bez map, a nagrywanie w tle może nie działać.
 
 ## Widoki apliakcji
 _Panel glówny_

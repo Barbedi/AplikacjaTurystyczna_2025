@@ -13,6 +13,7 @@ import { Heading, Text } from "@/src/components/ui/Text";
 import { logoutUser } from "@/src/config/api";
 import { queryClient } from "@/src/config/queryClient";
 import { useProfile } from "@/src/hooks/queries";
+import { finishBeforeLogout } from "@/src/hooks/useRouteRecorder";
 import filesService from "@/src/services/file.service";
 import usersService from "@/src/services/user.service";
 import { Users } from "@/src/types";
@@ -96,6 +97,19 @@ const ProfileForm = ({ user }: { user: Users & { id: number } }) => {
 
   const logout = async () => {
     setBusy("logout");
+    try {
+      if (await finishBeforeLogout()) {
+        toast.info(
+          "Nagrywanie zostało zakończone",
+          "Trasę znajdziesz w „Moich aktywnościach”.",
+        );
+      }
+    } catch (error) {
+      console.warn("Nie udało się zakończyć nagrywania:", error);
+      toast.error("Nie udało się zakończyć nagrywania", "Spróbuj ponownie");
+      setBusy(null);
+      return;
+    }
     // Telefon zapomina sesję także bez zasięgu, więc zawsze wracamy do logowania.
     await logoutUser().catch((error) =>
       console.warn("Serwer nie potwierdził wylogowania:", error),

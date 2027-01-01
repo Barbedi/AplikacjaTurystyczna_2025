@@ -30,6 +30,24 @@ const stopUpdates = async () => {
   }
 };
 
+const finishRecording = async () => {
+  await stopUpdates();
+  const { elapsed: duration } = await RecordingService.setRunning(false);
+  const { routeId, points } = await RecordingService.stop();
+  return { routeId, points, duration };
+};
+
+/**
+ * Kończy trwające nagranie przed wylogowaniem, żeby nie trafiło do następnej
+ * osoby. Zwraca `false`, gdy nic nie było nagrywane.
+ */
+export const finishBeforeLogout = async () => {
+  if (!(await RecordingService.active())) return false;
+  await finishRecording();
+  await RecordingService.sync();
+  return true;
+};
+
 /** Metry i przewyższenia policzone z punktów GPS. */
 export const summarize = (points: GpsPoint[]) => {
   let distance = 0;
@@ -65,7 +83,7 @@ export const useRouteRecorder = () => {
       // System mógł zatrzymać GPS razem z aplikacją.
       setClock(
         !running && active.clock.runningSince
-          ? await RecordingService.setRunning(false)
+          ? await RecordingService.stopClockAtLastPoint()
           : active.clock,
       );
       setStatus(running ? "recording" : "paused");
@@ -123,9 +141,7 @@ export const useRouteRecorder = () => {
   };
 
   const finish = async () => {
-    await stopUpdates();
-    const { elapsed: duration } = await RecordingService.setRunning(false);
-    const { routeId, points: recorded } = await RecordingService.stop();
+    const { routeId, points: recorded, duration } = await finishRecording();
     setStatus("idle");
     const unsent = await RecordingService.sync();
     return { routeId, unsent, duration, ...summarize(recorded) };

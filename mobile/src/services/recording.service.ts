@@ -172,6 +172,25 @@ export const RecordingService = {
     return clock;
   },
 
+  /**
+   * Zatrzymuje zegar na ostatnim punkcie GPS. Gdy system zamknął aplikację,
+   * czas do jej ponownego otwarcia nie należy do trasy.
+   */
+  stopClockAtLastPoint: async (): Promise<Clock> => {
+    const { elapsed, runningSince } = await readClock();
+    const lastPoint = (await RecordingService.history()).at(-1);
+    const clock = {
+      elapsed:
+        elapsed +
+        (runningSince && lastPoint
+          ? Math.max(0, lastPoint.ts - runningSince)
+          : 0),
+      runningSince: null,
+    };
+    await AsyncStorage.setItem(CLOCK_KEY, JSON.stringify(clock));
+    return clock;
+  },
+
   /** Punkty ostatniego nagrania. */
   history: () => exclusive(() => readList<GpsPoint>(HISTORY)),
 
