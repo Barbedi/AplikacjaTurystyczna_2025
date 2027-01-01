@@ -10,14 +10,6 @@ export const TrackingService = {
     return res.data.route_id;
   },
 
-  sendPoint: async (routeId: number, point: any) => {
-    console.log(
-      `[TrackingService] sendPoint: POST /tracking/${routeId}/point`,
-      point,
-    );
-    await api.post(`/tracking/${routeId}/point`, point);
-  },
-
   sendPoints: async (routeId: number, points: any[]) => {
     console.log(
       `[TrackingService] sendPoints: POST /tracking/${routeId}/points`,
@@ -32,8 +24,7 @@ export const TrackingService = {
   },
 
   deleteRoute: async (routeId: number) => {
-    console.log(`[TrackingService] deleteRoute: DELETE /tracking/${routeId}`);
-    await api.delete(`/tracking/${routeId}`);
+    await api.delete(`/gps/${routeId}`);
   },
 
   updateRoute: async (routeId: number, data: { name: string }) => {

@@ -1,13 +1,10 @@
 import React from "react";
 import { Text, View } from "react-native";
-import Constants, { ExecutionEnvironment } from "expo-constants";
+import { isExpoGo } from "@/src/utils/isExpoGo";
 
 type MapLibre = typeof import("@maplibre/maplibre-react-native");
 
-// Expo Go nie zawiera natywnego kodu MapLibre i sam import kończy się błędem.
-const isExpoGo =
-  Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-
+// W Expo Go sam import MapLibre kończy się błędem, więc jest tam zastępczy widok.
 const MapPlaceholder = () => (
   <View
     style={{

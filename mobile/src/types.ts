@@ -225,6 +225,23 @@ export interface Statistics {
   allUserTrailsShared: number;
 }
 
+// ===================== ACTIVITIES =====================
+/** Nagranie GPS. Liczby są puste, dopóki nagranie się nie zakończy. */
+export interface Activity {
+  id: number;
+  name: string | null;
+  created_at: string;
+  finished_at: string | null;
+  distance_m: number | null;
+  duration_ms: string | null;
+  elevation_gain: number | null;
+  elevation_loss: number | null;
+}
+
+export interface ActivityDetails extends Activity {
+  points: { lat: number; lon: number; altitude: number | null }[];
+}
+
 // ===================== ROUTES =====================
 export interface RoutePoint {
   coordinates: [number, number];

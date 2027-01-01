@@ -14,8 +14,12 @@ const Y_LABELS = 40;
 const OUTER_SPACE = 74;
 const LABEL_WIDTH = 44;
 
+interface ChartsProps {
+  trail: Pick<Trails, "geometry"> & { length_km: number | string };
+}
+
 /** Profil wysokości trasy. */
-const Charts = ({ trail }: { trail: Trails }) => {
+const Charts = ({ trail }: ChartsProps) => {
   const { colors } = useTheme();
   const width = useWindowDimensions().width - OUTER_SPACE - Y_LABELS;
 

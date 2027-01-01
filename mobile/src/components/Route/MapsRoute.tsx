@@ -15,7 +15,7 @@ import { TrailPoint, Trails } from "../../types";
 const DEFAULT_CENTER: [number, number] = [19.95, 49.29];
 
 interface MapInfoProps {
-  trail?: Trails;
+  trail?: Pick<Trails, "geometry">;
   peakCoordinate?: [number, number];
   trailPoints?: TrailPoint[];
 }

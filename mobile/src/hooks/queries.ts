@@ -12,10 +12,14 @@ import { queryClient } from "../config/queryClient";
 import favouriteTrailsService from "../services/favouriteTrails.service";
 import peaksService from "../services/peaks.service";
 import statisticsService from "../services/statictic.service";
+import { TrackingService } from "../services/tracking.service";
+import trackingRecordingService from "../services/trackingRecording.service";
 import trailsService from "../services/trails.service";
 import usersService from "../services/user.service";
 import userpeaksService from "../services/userpeaks.service";
 import {
+  Activity,
+  ActivityDetails,
   CurrentWeather,
   FavoriteTrails,
   ForecastItem,
@@ -132,6 +136,42 @@ export const usePublicTrails = () =>
     queryFn: async () =>
       (await trailsService.getAllPublicTrails()).data as TrailsResponse,
     staleTime: 5 * 60_000,
+  });
+
+export const useActivities = () => {
+  const profile = useProfile();
+  const userId = profile.data?.id;
+  const activities = useQuery({
+    queryKey: ["activities", "mine", userId],
+    queryFn: async () =>
+      (await trackingRecordingService.getRoutesByUser(userId!)).data
+        .data as Activity[],
+    enabled: !!userId,
+  });
+  return {
+    data: activities.data,
+    isError: profile.isError || activities.isError,
+    refetch: () => (userId ? activities.refetch() : profile.refetch()),
+  };
+};
+
+export const useActivity = (activityId: number) =>
+  useQuery({
+    queryKey: ["activities", "details", activityId],
+    queryFn: async () =>
+      (await trackingRecordingService.getRouteById(activityId)).data
+        .data as ActivityDetails,
+  });
+
+export const useDeleteActivity = () =>
+  useMutation({
+    mutationFn: TrackingService.deleteRoute,
+    onSuccess: () => {
+      toast.success("Aktywność została usunięta");
+      return queryClient.invalidateQueries({ queryKey: ["activities"] });
+    },
+    onError: () =>
+      toast.error("Nie udało się usunąć aktywności", "Spróbuj ponownie"),
   });
 
 export const useAllPeaks = () =>

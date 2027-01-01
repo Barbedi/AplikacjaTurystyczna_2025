@@ -1,177 +1,135 @@
-import React, { useState } from "react";
-import { View, Text, ScrollView, Pressable } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { SafeAreaView } from "react-native-safe-area-context";
-import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
+import { useState } from "react";
+import { View } from "react-native";
+import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { Save, Trash2 } from "lucide-react-native";
+import ConfirmDeleteModal from "@/src/components/ConfirmDeleteModal";
+import ActivityRoute from "@/src/components/Route/ActivityRoute";
 import SaveTrailModal from "@/src/components/SaveTrailModal";
-import MapInfo from "@/src/components/map/mapinfo";
+import { Button } from "@/src/components/ui/Button";
+import { Skeleton } from "@/src/components/ui/Card";
+import { Screen } from "@/src/components/ui/Screen";
+import { Stat } from "@/src/components/ui/Stat";
+import { Heading, Text } from "@/src/components/ui/Text";
+import { queryClient } from "@/src/config/queryClient";
 import { RecordingService } from "@/src/services/recording.service";
+import { formatDuration, formatKm, formatSpeed } from "@/src/utils/format";
 import { toast } from "@/src/utils/toast";
 
-const RecordSummaryScreen = () => {
+export default function RecordSummaryScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams();
+  const params = useLocalSearchParams<{
+    routeId: string;
+    distance: string;
+    elevationGain: string;
+    duration: string;
+  }>();
+  const routeId = Number(params.routeId);
+  const { data: points } = useQuery({
+    queryKey: ["recording", routeId],
+    queryFn: RecordingService.history,
+    networkMode: "always", // punkty są w telefonie
+  });
+  const [dialog, setDialog] = useState<"save" | "discard" | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const [modalVisible, setModalVisible] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const save = async (name: string) => {
+    setDialog(null);
+    setBusy(true);
+    try {
+      if (await RecordingService.rename(routeId, name)) {
+        toast.success("Trasa została zapisana");
+      } else {
+        toast.info(
+          "Trasa zapisana w telefonie",
+          "Wyślemy ją, gdy wróci zasięg",
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ["activities"] });
+      router.replace("/(screen)/activity");
+    } catch (error) {
+      console.warn("Nie udało się zapisać trasy:", error);
+      toast.error("Nie udało się zapisać trasy", "Spróbuj ponownie");
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  // ------- PARSOWANIE PARAMETRÓW PRZESŁANYCH Z stopRecording() -------
-  const distanceKm = params.distance ? (Number(params.distance) / 1000).toFixed(2) : "0.00";
-  const elevationGain = params.elevation_gain ? Math.round(Number(params.elevation_gain)) : "0";
-  const calories = params.calories ? Math.round(Number(params.calories)) : 0;
-  const maxSpeed = params.max_speed ? Number(params.max_speed).toFixed(1) : "0.0";
-
-  // Czas trwania
-  const durationMs = params.duration ? Number(params.duration) : 0;
-  const hours = Math.floor(durationMs / 1000 / 3600);
-  const minutes = Math.floor((durationMs / 1000 % 3600) / 60);
-  const seconds = Math.floor((durationMs / 1000) % 60);
-  const timeString = `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-
-  const avgSpeed = params.avg_speed ? Number(params.avg_speed).toFixed(1) : "0.0";
-
-  // -------- STATYSTYKI DO WYŚWIETLENIA --------
-  const stats = [
-    { icon: "route", label: "Dystans", value: distanceKm, unit: "km" },
-    { icon: "clock", label: "Czas", value: timeString, unit: "" },
-    { icon: "mountain", label: "Przewyższenie", value: elevationGain, unit: "m" },
-    { icon: "gauge-high", label: "Tempo", value: avgSpeed, unit: "km/h" },
-  ];
-
-  // ------- ZAPIS TRASY -------
-  const handleSave = () => setModalVisible(true);
+  const discard = async () => {
+    setDialog(null);
+    setBusy(true);
+    try {
+      if (await RecordingService.discard(routeId)) {
+        toast.success("Nagranie zostało usunięte");
+      } else {
+        toast.info("Nagranie odrzucone", "Usuniemy je, gdy wróci zasięg");
+      }
+      queryClient.invalidateQueries({ queryKey: ["activities"] });
+      router.replace("/(dashboard)/home");
+    } catch (error) {
+      console.warn("Nie udało się usunąć nagrania:", error);
+      toast.error("Nie udało się usunąć nagrania", "Spróbuj ponownie");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <LinearGradient colors={["#5996eb", "#050c28"]} className="flex-1">
-      <SafeAreaView edges={["bottom", "left", "right"]} className="flex-1">
-        <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: 20,
-            paddingTop: 20,
-            paddingBottom: 20,
-          }}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* HEADER */}
-          <View className="items-center mb-6">
-            <View className="bg-green-500 rounded-full p-4 h-20 w-20 items-center justify-center mb-4">
-              <FontAwesome6 name="check" size={40} color="#ffffff" />
-            </View>
-            <Text className="text-white text-3xl font-bold mb-2">
-              Świetna robota!
-            </Text>
-            <Text className="text-white/70 text-center">
-              Właśnie ukończyłeś swoją trasę
-            </Text>
-          </View>
+    <Screen withHeader>
+      <View className="gap-1">
+        <Heading className="text-2xl">Świetna robota!</Heading>
+        <Text className="text-muted-foreground">
+          Nadaj trasie nazwę. Znajdziesz ją potem w „Moich aktywnościach”.
+        </Text>
+      </View>
 
-          {/* STATYSTYKI */}
-          <View className="flex-row flex-wrap justify-between mb-6">
-            {stats.map((stat, index) => (
-              <View
-                key={index}
-                className="bg-white/10 rounded-2xl p-5 mb-4 w-[48%] backdrop-blur"
-              >
-                <View className="flex-row items-center mb-3">
-                  <FontAwesome6 name={stat.icon} size={20} color="#60a5fa" />
-                  <Text className="text-white/70 ml-2 text-sm">
-                    {stat.label}
-                  </Text>
-                </View>
-                <View className="flex-row items-baseline">
-                  <Text className="text-white text-3xl font-bold">
-                    {stat.value}
-                  </Text>
-                  <Text className="text-white/70 ml-1 text-lg">
-                    {stat.unit}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
+      <View className="flex-row flex-wrap gap-4">
+        <Stat label="Dystans" value={formatKm(params.distance)} />
+        <Stat label="Czas" value={formatDuration(params.duration)} />
+        <Stat
+          label="Przewyższenie"
+          value={`${Math.round(Number(params.elevationGain))} m`}
+        />
+        <Stat
+          label="Śr. prędkość"
+          value={formatSpeed(params.distance, params.duration)}
+        />
+      </View>
 
-          {/* MAPA */}
-          <View className="bg-white/10 rounded-2xl p-4 mb-6 backdrop-blur">
-            <Text className="text-white text-lg font-semibold mb-3">
-              Twoja trasa
-            </Text>
-            <View className="h-48 flex-1 rounded-2xl overflow-hidden">
-              <MapInfo />
-            </View>
-          </View>
+      {points ? (
+        <ActivityRoute points={points} distance={Number(params.distance)} />
+      ) : (
+        <Skeleton className="h-96" />
+      )}
 
-          {/* DODATKOWE METRYKI */}
-          <View className="bg-white/10 rounded-2xl p-5 mb-6 backdrop-blur">
-            <View className="flex-row justify-between items-center mb-3">
-              <Text className="text-white/70">Kalorie spalone</Text>
-              <Text className="text-white text-lg font-semibold">{calories} kcal</Text>
-            </View>
+      <View className="gap-3">
+        <Button
+          title="Zapisz trasę"
+          icon={Save}
+          loading={busy}
+          onPress={() => setDialog("save")}
+        />
+        <Button
+          title="Odrzuć trasę"
+          icon={Trash2}
+          variant="outline"
+          disabled={busy}
+          onPress={() => setDialog("discard")}
+        />
+      </View>
 
-            <View className="flex-row justify-between items-center mb-3">
-              <Text className="text-white/70">Maksymalna prędkość</Text>
-              <Text className="text-white text-lg font-semibold">{maxSpeed} km/h</Text>
-            </View>
-
-            <View className="flex-row justify-between items-center">
-              <Text className="text-white/70">Data</Text>
-              <Text className="text-white text-lg font-semibold">
-                {new Date().toLocaleDateString("pl-PL")}
-              </Text>
-            </View>
-          </View>
-          <View className="gap-3 mb-4">
-            <Pressable
-              onPress={handleSave}
-              disabled={isSaving}
-              className={`bg-purple-600 rounded-2xl p-4 flex-row items-center justify-center active:bg-purple-700 ${isSaving ? "opacity-50" : ""}`}
-            >
-              <FontAwesome6 name="floppy-disk" size={20} color="#ffffff" />
-              <Text className="text-white text-lg font-semibold ml-3">
-                {isSaving ? "Zapisywanie..." : "Zapisz trasę"}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.back()}
-              className="bg-white/5 rounded-2xl p-4 items-center active:bg-white/10"
-            >
-              <Text className="text-white/70 text-base">Odrzuć trasę</Text>
-            </Pressable>
-          </View>
-          <SaveTrailModal
-            visible={modalVisible}
-            onCancel={() => setModalVisible(false)}
-            onConfirm={async (name) => {
-              setModalVisible(false);
-              if (params.routeId) {
-                setIsSaving(true);
-                try {
-                  const sent = await RecordingService.rename(
-                    Number(params.routeId),
-                    name,
-                  );
-                  if (sent) toast.success("Sukces", "Trasa została zapisana");
-                  else {
-                    toast.info(
-                      "Trasa zapisana w telefonie",
-                      "Wyślemy ją, gdy wróci zasięg",
-                    );
-                  }
-                } catch (e) {
-                  console.error("Failed to save route", e);
-                  toast.error("Błąd", "Nie udało się zapisać trasy");
-                } finally {
-                  setIsSaving(false);
-                }
-              }
-              router.push("/(screen)/activity");
-            }}
-          />
-        </ScrollView>
-      </SafeAreaView>
-    </LinearGradient>
+      <SaveTrailModal
+        visible={dialog === "save"}
+        onCancel={() => setDialog(null)}
+        onConfirm={save}
+      />
+      <ConfirmDeleteModal
+        visible={dialog === "discard"}
+        title="Odrzucić trasę?"
+        message="Nagranie zostanie usunięte. Tej operacji nie można cofnąć."
+        onCancel={() => setDialog(null)}
+        onConfirm={discard}
+      />
+    </Screen>
   );
-};
-
-export default RecordSummaryScreen;
+}
