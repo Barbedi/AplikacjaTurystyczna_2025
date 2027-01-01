@@ -224,7 +224,7 @@ const ProfileScreen = () => {
   };
   return (
     <LinearGradient colors={["#5996eb", "#050c28"]} className="flex-1">
-      <SafeAreaView className="flex-1">
+      <SafeAreaView edges={["bottom", "left", "right"]} className="flex-1">
         <ScrollView
           contentContainerStyle={{ padding: 20, flexGrow: 1 }}
           showsVerticalScrollIndicator={false}

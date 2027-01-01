@@ -12,6 +12,11 @@ class TrailsService {
     });
   };
 
+  /** Bez podziału na strony, np. do wyszukiwarki. */
+  getAllPublicTrails = () => {
+    return api.get<TrailsResponse>("/trails", { params: { limit: 200 } });
+  };
+
   getRandomTrails = (limit: number = 3) => {
     return api.get<Trails[]>(`/trails/random?limit=${limit}`, {
       withCredentials: true,

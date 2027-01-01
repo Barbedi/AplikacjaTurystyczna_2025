@@ -35,3 +35,13 @@ export const timeAgo = (dateString: string): string => {
     return `${days} ${days === 1 ? "dzień" : days <= 4 ? "dni" : "dni"} temu`;
   }
 };
+
+/** 135 → "2 h 15 min" */
+export const formatMinutes = (total: number | null | undefined): string => {
+  if (!total) return "—";
+  const hours = Math.floor(total / 60);
+  const minutes = Math.round(total % 60);
+  return [hours && `${hours} h`, minutes && `${minutes} min`]
+    .filter(Boolean)
+    .join(" ");
+};

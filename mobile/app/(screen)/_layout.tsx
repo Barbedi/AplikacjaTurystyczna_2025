@@ -1,10 +1,13 @@
 import { Stack } from "expo-router";
+import { useTheme } from "@/src/theme";
 
 export default function ScreenLayout() {
+  const { colors } = useTheme();
   return (
     <Stack
       screenOptions={{
         headerShown: true,
+        headerBackButtonDisplayMode: "minimal",
         headerTintColor: "#fff",
         headerTitleStyle: {
           fontWeight: "600",
@@ -46,10 +49,13 @@ export default function ScreenLayout() {
         }}
       />
       <Stack.Screen
-        name="notifications"
+        name="search"
         options={{
-          title: "Powiadomienia",
+          title: "Szukaj",
           headerTitleAlign: "center",
+          headerTintColor: colors.foreground,
+          headerTitleStyle: { fontFamily: "Lora_600SemiBold" },
+          headerStyle: { backgroundColor: colors.card },
         }}
       />
 
@@ -91,6 +97,13 @@ export default function ScreenLayout() {
         name="record"
         options={{
           title: "Nagraj Trasę",
+          headerTitleAlign: "center",
+        }}
+      />
+      <Stack.Screen
+        name="profile"
+        options={{
+          title: "Mój profil",
           headerTitleAlign: "center",
         }}
       />

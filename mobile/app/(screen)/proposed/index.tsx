@@ -182,7 +182,7 @@ const ProposedScreen = () => {
                 </Text>
               </View>
               <Pressable
-                onPress={() => router.push("/(dashboard)/profile")}
+                onPress={() => router.push("/(screen)/profile")}
                 className="bg-blue-500 px-8 py-3 rounded-xl active:bg-blue-600"
               >
                 <Text className="text-white font-semibold text-lg">

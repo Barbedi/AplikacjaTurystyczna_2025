@@ -1,6 +1,7 @@
 import axios, { AxiosError, AxiosRequestConfig } from "axios";
 import { API_URL } from "@env";
 import * as SecureStore from "expo-secure-store";
+import { queryClient } from "./queryClient";
 
 const ACCESS_TOKEN_KEY = "HIKEUP_ACCESS_TOKEN";
 const REFRESH_TOKEN_KEY = "HIKEUP_REFRESH_TOKEN";
@@ -49,6 +50,7 @@ export const clearTokens = async () => {
   await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
   await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
   setAuthToken(null);
+  queryClient.clear(); // następna osoba nie zobaczy cudzych danych
 };
 
 export const loginUser = async (email: string, password: string) => {
