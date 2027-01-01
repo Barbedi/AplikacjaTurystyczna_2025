@@ -1,21 +1,13 @@
-import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/src/components/ui/Text";
 import { isExpoGo } from "@/src/utils/isExpoGo";
 
 type MapLibre = typeof import("@maplibre/maplibre-react-native");
 
 // W Expo Go sam import MapLibre kończy się błędem, więc jest tam zastępczy widok.
 const MapPlaceholder = () => (
-  <View
-    style={{
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      padding: 24,
-      backgroundColor: "#e5e7eb",
-    }}
-  >
-    <Text style={{ color: "#374151", textAlign: "center" }}>
+  <View className="flex-1 items-center justify-center bg-muted p-6">
+    <Text className="text-center text-muted-foreground">
       Mapa nie jest dostępna w Expo Go
     </Text>
   </View>

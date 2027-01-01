@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { Check, ChevronDown } from "lucide-react-native";
 import { useTheme } from "@/src/theme";
 import { cn } from "@/src/utils/cn";
@@ -45,7 +45,7 @@ export const Select = ({
         <ChevronDown size={18} color={colors["muted-foreground"]} />
       </Pressable>
       <Dialog visible={open} title={label} onClose={() => setOpen(false)}>
-        <View>
+        <ScrollView style={{ maxHeight: 360 }}>
           {options.map(({ value, label }, index) => (
             <Pressable
               key={value}
@@ -64,7 +64,7 @@ export const Select = ({
               {value === selected && <Check size={18} color={colors.primary} />}
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
       </Dialog>
     </View>
   );

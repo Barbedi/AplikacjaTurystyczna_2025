@@ -239,40 +239,33 @@ export interface ActivityDetails extends Activity {
 }
 
 // ===================== ROUTES =====================
+export type RouteType = Trails["route_type"];
+
+/** Punkt planowanej trasy: [szerokość, długość]. */
 export interface RoutePoint {
   coordinates: [number, number];
   name?: string;
-  type?: "peak" | "shelter" | "custom";
-  id?: number;
 }
 
-export interface RouteInfo {
-  name: string;
-  type: "one-way" | "loop" | "back-and-forth";
-  points: RoutePoint[];
-  description?: string;
-}
-
+/** Trasa wyznaczona przez serwer: [długość, szerokość, wysokość]. */
 export interface RouteTrail {
-  type: string;
+  type: "FeatureCollection";
   features: {
-    type: string;
-    geometry: {
-      type: string;
-      coordinates: [number, number, number][] | number[][][];
-    };
-    properties: {
-      id?: string;
-      distance: number;
-      nodes?: number;
-      summary?: {
-        distance: number;
-        duration: number;
-      };
-      segments?: unknown[];
-      elevation?: number[];
-    };
+    type: "Feature";
+    geometry: { type: "LineString"; coordinates: number[][] };
+    properties: { distance: number };
   }[];
+}
+
+/** Szczyt lub schronisko na mapie. */
+export interface Place {
+  kind: "peak" | "shelter";
+  id: number;
+  name: string;
+  elevation: number | null;
+  region: string | null;
+  latitude: number;
+  longitude: number;
 }
 
 // ===================== WEATHER =====================
@@ -344,7 +337,5 @@ export interface Err extends Error {
     };
   };
 }
-
-export type RouteType = "one-way" | "loop" | "back-and-forth";
 
 export type Region = "Tatry" | "Beskid Sądecki";

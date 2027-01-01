@@ -1,17 +1,19 @@
 import { useDeferredValue } from "react";
 import { isAxiosError } from "axios";
 import {
+  keepPreviousData,
   queryOptions,
   useMutation,
   useQueries,
   useQuery,
 } from "@tanstack/react-query";
 import { OPENWEATHER_API_KEY, WEATHER_CITY } from "@env";
-import { getAuthenticatedUser } from "../config/api";
+import { api, getAuthenticatedUser } from "../config/api";
 import { queryClient } from "../config/queryClient";
 import likeTrailService from "../services/LikeTrail.service";
 import commentSharedService from "../services/commentShared.service";
 import communitytrailsService from "../services/communitytrails.service";
+import featuresListService from "../services/featuresList.service";
 import favouriteTrailsService from "../services/favouriteTrails.service";
 import peaksService from "../services/peaks.service";
 import reviewService from "../services/review.service";
@@ -29,8 +31,14 @@ import {
   FavoriteTrails,
   ForecastItem,
   Peaks,
+  Place,
   Review,
+  RoutePoint,
+  RouteTrail,
+  RouteType,
+  Shelters,
   Thread,
+  Trails,
   TrailsResponse,
   UserPeak,
   Users,
@@ -369,6 +377,114 @@ export const useAllPeaks = () =>
     queryKey: ["peaks", "all"],
     queryFn: async () => (await peaksService.getAll()).data.data as Peaks[],
     staleTime: 5 * 60_000,
+  });
+
+/** Szczyty i schroniska razem, alfabetycznie. */
+export const usePlaces = () =>
+  useQuery({
+    queryKey: ["places"],
+    queryFn: async () => {
+      const [peaks, shelters] = await Promise.all([
+        peaksService.getAll(),
+        api.get<{ data: Shelters[] }>("/shelters"),
+      ]);
+      return [
+        ...(peaks.data.data as Peaks[]).map(
+          ({ id, name, elevation, region, latitude, longitude }): Place => ({
+            kind: "peak",
+            id,
+            name,
+            elevation,
+            region,
+            latitude,
+            longitude,
+          }),
+        ),
+        ...shelters.data.data.map(
+          ({
+            id,
+            name,
+            altitude,
+            mountain_range,
+            latitude,
+            longitude,
+          }): Place => ({
+            kind: "shelter",
+            id,
+            name,
+            elevation: altitude,
+            region: mountain_range,
+            latitude,
+            longitude,
+          }),
+        ),
+      ].sort((a, b) => a.name.localeCompare(b.name, "pl"));
+    },
+    staleTime: 60 * 60_000,
+  });
+
+/** Trasa przez punkty. Do czasu odpowiedzi widać poprzednią. */
+export const useRoute = (points: RoutePoint[], routeType: RouteType) => {
+  const coordinates = points.map(({ coordinates: [lat, lng] }) => ({
+    lat,
+    lng,
+  }));
+  const enabled = coordinates.length >= 2;
+  return useQuery({
+    queryKey: ["route", routeType, coordinates],
+    queryFn: async ({ signal }) =>
+      (
+        await api.post<RouteTrail>(
+          "/routing/local",
+          { points: coordinates, routeType },
+          { signal },
+        )
+      ).data,
+    enabled,
+    staleTime: Infinity,
+    retry: false,
+    placeholderData: enabled ? keepPreviousData : undefined,
+  });
+};
+
+export const useFeatures = () =>
+  useQuery({
+    queryKey: ["features"],
+    queryFn: async () =>
+      (await featuresListService.getAll()).data.data as NonNullable<
+        Trails["features"]
+      >,
+    staleTime: 60 * 60_000,
+  });
+
+/** Zapisuje zaplanowaną trasę i zwraca jej numer. */
+export const useSavePlan = () =>
+  useMutation({
+    mutationFn: async ({
+      trail,
+      featureIds,
+    }: {
+      trail: Parameters<typeof trailsService.createTrail>[0];
+      featureIds: number[];
+    }) => {
+      const id: number = (await trailsService.createTrail(trail)).data.data.id;
+      let withFeatures = true;
+      if (featureIds.length > 0) {
+        // Trasa już istnieje, więc ponowny zapis zrobiłby jej kopię.
+        await featuresListService
+          .updateTrailFeatures(id, featureIds)
+          .catch(() => (withFeatures = false));
+      }
+      if (withFeatures) toast.success("Trasa została zapisana");
+      else toast.info("Trasa jest zapisana, ale bez cech szlaku");
+      return id;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["trails"] });
+      queryClient.invalidateQueries({ queryKey: ["statistics"] });
+    },
+    onError: () =>
+      toast.error("Nie udało się zapisać trasy", "Spróbuj ponownie"),
   });
 
 export const usePeak = (peakId: number) =>

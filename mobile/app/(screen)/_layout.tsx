@@ -5,7 +5,7 @@ import { useTheme } from "@/src/theme";
 
 const titles = {
   search: "Szukaj",
-  map: "Mapa",
+  map: "Zaplanuj trasę",
   record: "Nagraj trasę",
   "record-summary": "Podsumowanie trasy",
   stats: "Statystyki",

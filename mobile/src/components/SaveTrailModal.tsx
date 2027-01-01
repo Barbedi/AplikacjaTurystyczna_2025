@@ -6,12 +6,14 @@ import { Field } from "./ui/Field";
 
 interface SaveTrailModalProps {
   visible: boolean;
+  loading?: boolean;
   onCancel: () => void;
   onConfirm: (trailName: string) => void;
 }
 
 const SaveTrailModal = ({
   visible,
+  loading,
   onCancel,
   onConfirm,
 }: SaveTrailModalProps) => {
@@ -37,6 +39,7 @@ const SaveTrailModal = ({
         <Button
           title="Zapisz"
           className="flex-1"
+          loading={loading}
           disabled={!name.trim()}
           onPress={() => onConfirm(name.trim())}
         />
