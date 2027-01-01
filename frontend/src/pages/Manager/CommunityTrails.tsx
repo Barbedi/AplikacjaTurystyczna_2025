@@ -2,7 +2,7 @@ import { useState } from "react";
 import { cn } from "cn";
 import { ThumbsUp } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import { ExtendedCommunityTrails } from "@/assets/Data";
+import { CommentShared, ExtendedCommunityTrails } from "@/assets/Data";
 import QueryView from "@/components/panel/QueryView";
 import TrailStats from "@/components/panel/TrailStats";
 import UserAvatar from "@/components/panel/UserAvatar";
@@ -48,6 +48,15 @@ const LikeButton = ({ sharedTrailId }: { sharedTrailId: number }) => {
     </Button>
   );
 };
+
+/** Odpowiedzi od najstarszej, zaraz pod swoim komentarzem. */
+const inThreadOrder = (comments: CommentShared[]) =>
+  comments
+    .filter(({ parent_id }) => !parent_id)
+    .flatMap((root) => [
+      root,
+      ...comments.filter(({ parent_id }) => parent_id === root.id).reverse(),
+    ]);
 
 const Comments = ({ sharedTrailId }: { sharedTrailId: number }) => {
   const { user } = useAuth();
@@ -102,8 +111,14 @@ const Comments = ({ sharedTrailId }: { sharedTrailId: number }) => {
       >
         {(list) => (
           <ul className="divide-y">
-            {list.map((comment) => (
-              <li key={comment.id} className="flex gap-3 py-4 last:pb-0">
+            {inThreadOrder(list).map((comment) => (
+              <li
+                key={comment.id}
+                className={cn(
+                  "flex gap-3 py-4 last:pb-0",
+                  comment.parent_id && "ml-12",
+                )}
+              >
                 <UserAvatar
                   name={comment.user?.name}
                   image={comment.user?.profile_image}
@@ -129,7 +144,7 @@ const Comments = ({ sharedTrailId }: { sharedTrailId: number }) => {
 };
 
 const SharedTrail = ({ shared }: { shared: ExtendedCommunityTrails }) => {
-  const { data: trail } = useTrail(shared.trail_id);
+  const { data: trail } = useTrail(shared.trail_id ?? 0);
 
   return (
     <article className="space-y-5 rounded-xl border bg-card p-5">
@@ -144,7 +159,7 @@ const SharedTrail = ({ shared }: { shared: ExtendedCommunityTrails }) => {
       </div>
       <div>
         <h1 className="font-lora text-3xl font-semibold break-words">
-          {shared.trail_name}
+          {shared.trail_name ?? "Wątek"}
         </h1>
         {shared.shared_description && (
           <p className="mt-2 max-w-prose break-words whitespace-pre-line">
@@ -155,11 +170,13 @@ const SharedTrail = ({ shared }: { shared: ExtendedCommunityTrails }) => {
       {trail && <TrailStats trail={trail} />}
       <div className="flex flex-wrap gap-2">
         <LikeButton sharedTrailId={shared.shared_id} />
-        <Button asChild>
-          <Link to={`/dashboard/community-trails/edit/${shared.trail_id}`}>
-            Zobacz trasę
-          </Link>
-        </Button>
+        {shared.trail_id && (
+          <Button asChild>
+            <Link to={`/dashboard/community-trails/edit/${shared.trail_id}`}>
+              Zobacz trasę
+            </Link>
+          </Button>
+        )}
       </div>
     </article>
   );

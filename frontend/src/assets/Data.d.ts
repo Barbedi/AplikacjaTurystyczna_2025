@@ -93,7 +93,8 @@ export interface ExtendedTrail extends Trails {
 export interface CommunityTrails {
   shared_id: number;
   user_id: number;
-  trail_id: number;
+  /** Wątek z aplikacji mobilnej może nie mieć trasy. */
+  trail_id: number | null;
   description: string;
   created_at: string;
 }
@@ -101,7 +102,7 @@ export interface CommunityTrails {
 interface ExtendedCommunityTrails extends CommunityTrails {
   user_name: string;
   user_profile_image?: string;
-  trail_name: string;
+  trail_name: string | null;
   shared_description: string;
 }
 
@@ -117,7 +118,7 @@ export interface CommentShared {
   shared_trail_id: number;
   user_id: number;
   content: string;
-  parent_id?: number;
+  parent_id?: number | null;
   created_at?: string;
   user?: {
     id: number;

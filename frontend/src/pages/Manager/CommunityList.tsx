@@ -22,8 +22,8 @@ const CommunityList = () => {
   const remove = useAction(
     (id: number) => communityTrailsService.deleteCommunityTrail(id),
     {
-      success: "Trasa nie jest już udostępniona",
-      error: "Nie udało się cofnąć udostępnienia",
+      success: "Usunięto ze społeczności",
+      error: "Nie udało się usunąć ze społeczności",
       invalidate: [keys.community, keys.statistics, keys.activities],
     },
   );
@@ -64,7 +64,7 @@ const CommunityList = () => {
                       to={`/dashboard/community-trails/${trail.shared_id}`}
                       className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
                     >
-                      {trail.trail_name}
+                      {trail.trail_name ?? "Wątek"}
                     </Link>
                   </h2>
                   {trail.shared_description && (
@@ -77,8 +77,12 @@ const CommunityList = () => {
                   <Button
                     variant="ghost"
                     size="icon"
-                    title="Cofnij udostępnienie"
-                    aria-label="Cofnij udostępnienie"
+                    title={
+                      trail.trail_id ? "Cofnij udostępnienie" : "Usuń wątek"
+                    }
+                    aria-label={
+                      trail.trail_id ? "Cofnij udostępnienie" : "Usuń wątek"
+                    }
                     onClick={() => setToDelete(trail)}
                     className="relative z-10"
                   >
@@ -94,9 +98,19 @@ const CommunityList = () => {
         open={toDelete !== null}
         onClose={() => setToDelete(null)}
         onConfirm={() => toDelete && remove.mutate(toDelete.shared_id)}
-        title={`Cofnąć udostępnienie trasy „${toDelete?.trail_name}”?`}
-        description="Znikną jej polubienia i komentarze. Sama trasa zostanie w „Moich trasach”."
-        confirmLabel="Cofnij udostępnienie"
+        title={
+          toDelete?.trail_id
+            ? `Cofnąć udostępnienie trasy „${toDelete.trail_name}”?`
+            : "Usunąć wątek?"
+        }
+        description={
+          toDelete?.trail_id
+            ? "Znikną jej polubienia i komentarze. Sama trasa zostanie w „Moich trasach”."
+            : "Znikną też jego polubienia i komentarze."
+        }
+        confirmLabel={
+          toDelete?.trail_id ? "Cofnij udostępnienie" : "Usuń wątek"
+        }
         destructive
       />
     </div>

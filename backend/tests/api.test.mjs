@@ -312,6 +312,73 @@ describe("szczyty, opinie i społeczność", () => {
     const { data } = await expectStatus(200, "GET", `/user-activities/${other.id}`, { user: other });
     assert.deepEqual(data.map(({ action_type }) => action_type), ["like"]);
   });
+
+  test("wątek nie potrzebuje trasy, ale nie może być pusty", async () => {
+    const author = await api.createUser();
+    for (const body of [{}, { description: "  " }, { trailId: null, description: "" }]) {
+      await expectStatus(400, "POST", "/community-trails", { user: author, body });
+    }
+    const hidden = await createTrail();
+    await expectStatus(404, "POST", "/community-trails", { user: author, body: { trailId: hidden.id } });
+
+    for (const description of ["Kto idzie na Rysy?", "Drugi wątek"]) {
+      await expectStatus(201, "POST", "/community-trails", { user: author, body: { description } });
+    }
+    const threads = await expectStatus(200, "GET", "/community-trails", { user: other });
+    const [second, first] = threads.filter(({ user_id }) => user_id === author.id);
+    assert.equal(second.shared_description, "Drugi wątek");
+    assert.equal(first.trail_id, null);
+
+    await expectStatus(201, "POST", `/like-trail/${first.shared_id}`, { user: other });
+    await expectStatus(201, "POST", "/comment-shared", {
+      user: author,
+      body: { shared_trail_id: first.shared_id, content: "Ja!" },
+    });
+    const path = `/community-trails/${first.shared_id}`;
+    const seen = await expectStatus(200, "GET", path, { user: other });
+    assert.deepEqual([seen.like_count, seen.comment_count, seen.liked_by_user], [1, 1, true]);
+    assert.equal((await expectStatus(200, "GET", path, { user: author })).liked_by_user, false);
+
+    const { data } = await expectStatus(200, "GET", `/user-activities/${author.id}`, { user: author });
+    assert.deepEqual(data.map(({ action_type }) => action_type).sort(), ["comment", "post", "post"]);
+    const stats = await expectStatus(200, "GET", `/statistics/${author.id}`, { user: author });
+    assert.equal(Number(stats.allUserTrailsShared), 0);
+
+    await expectStatus(403, "DELETE", path, { user: other });
+    await expectStatus(204, "DELETE", path, { user: author });
+    await expectStatus(404, "GET", path, { user: author });
+  });
+
+  test("na komentarz można odpowiedzieć i można go polubić", async () => {
+    const newThread = (description) =>
+      expectStatus(201, "POST", "/community-trails", { user: owner, body: { description } });
+    const thread = await newThread("Wątek");
+    const elsewhere = await newThread("Inny wątek");
+    const comment = (user, content, parent_id, status = 201, shared_trail_id = thread.id) =>
+      expectStatus(status, "POST", "/comment-shared", { user, body: { shared_trail_id, content, parent_id } });
+    const list = () => expectStatus(200, "GET", `/comment-shared/${thread.id}`, { user: owner });
+
+    const root = await comment(owner, "Komentarz");
+    const reply = await comment(other, "Odpowiedź", root.id);
+    const nested = await comment(owner, "Odpowiedź na odpowiedź", reply.id);
+    assert.deepEqual([root.parent_id, reply.parent_id, nested.parent_id], [null, root.id, root.id]);
+    await comment(owner, "Zły wątek", root.id, 404, elsewhere.id);
+
+    const like = `/comment-shared/${reply.id}/like`;
+    await expectStatus(401, "POST", like);
+    await expectStatus(404, "POST", "/comment-shared/99999/like", { user: owner });
+    await expectStatus(204, "POST", like, { user: owner });
+    await expectStatus(204, "POST", like, { user: owner });
+    const liked = (await list()).find(({ id }) => id === reply.id);
+    assert.deepEqual([liked.like_count, liked.liked_by_user, liked.user.id], [1, true, other.id]);
+    await expectStatus(204, "DELETE", like, { user: owner });
+    assert.equal((await list()).find(({ id }) => id === reply.id).like_count, 0);
+
+    await expectStatus(200, "DELETE", `/comment-shared/${reply.id}`, { user: other });
+    assert.deepEqual((await list()).map(({ id }) => id), [nested.id, root.id]);
+    await expectStatus(200, "DELETE", `/comment-shared/${root.id}`, { user: owner });
+    assert.deepEqual(await list(), []);
+  });
 });
 
 describe("nagrania GPS", () => {

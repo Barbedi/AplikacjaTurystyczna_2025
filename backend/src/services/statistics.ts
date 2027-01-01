@@ -11,7 +11,8 @@ async function getStatisticsForUser(userId: number): Promise<Statistics> {
     [userId],
   );
   const allUserTrailsSharedQuery = await db.query(
-    `SELECT COUNT(*) FROM shared_trails WHERE user_id = $1`,
+    `SELECT COUNT(*) FROM shared_trails
+     WHERE user_id = $1 AND trail_id IS NOT NULL`,
     [userId],
   );
 

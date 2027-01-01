@@ -167,10 +167,12 @@ export const reviewSchema = z
     (review) => !review.trail_id !== !review.peak_id,
     "podaj trasę albo szczyt",
   );
-export const shareTrailSchema = z.object({
-  trailId: id,
-  description: optionalText(2000),
-});
+/** Wątek: trasa, treść albo jedno i drugie. */
+export const shareTrailSchema = z
+  .object({ trailId: id.nullish(), description: optionalText(2000) })
+  .refine(({ trailId, description }) => trailId || description, {
+    message: "napisz coś albo dołącz trasę",
+  });
 export const favouriteTrailSchema = z.object({ trail_id: id });
 export const commentSchema = z.object({
   shared_trail_id: id,

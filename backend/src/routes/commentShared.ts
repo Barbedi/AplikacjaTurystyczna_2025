@@ -8,8 +8,10 @@ import commentSharedService from "../services/commentShared";
 router.get("/:sharedTrailId", verifyUser, async (req, res, next) => {
   const sharedTrailId = parseInt(req.params["sharedTrailId"] || "0", 10);
   try {
-    const comments =
-      await commentSharedService.getCommentsBySharedTrailId(sharedTrailId);
+    const comments = await commentSharedService.getCommentsBySharedTrailId(
+      sharedTrailId,
+      currentUser(req).id,
+    );
     res.status(200).json(comments);
   } catch (error) {
     next(error);
@@ -24,6 +26,26 @@ router.post("/", verifyUser, async (req, res, next) => {
     };
     const newComment = await commentSharedService.addComment(comment);
     res.status(201).send(newComment);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/:commentId/like", verifyUser, async (req, res, next) => {
+  const commentId = parseInt(req.params["commentId"] || "0", 10);
+  try {
+    await commentSharedService.likeComment(currentUser(req).id, commentId);
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete("/:commentId/like", verifyUser, async (req, res, next) => {
+  const commentId = parseInt(req.params["commentId"] || "0", 10);
+  try {
+    await commentSharedService.unlikeComment(currentUser(req).id, commentId);
+    res.status(204).send();
   } catch (error) {
     next(error);
   }
