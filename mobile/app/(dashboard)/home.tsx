@@ -9,6 +9,7 @@ import TrailCard from "@/src/components/trail/TrailCard";
 import { Button } from "@/src/components/ui/Button";
 import { Card, Skeleton } from "@/src/components/ui/Card";
 import { EmptyState } from "@/src/components/ui/EmptyState";
+import { ErrorState } from "@/src/components/ui/ErrorState";
 import { Screen } from "@/src/components/ui/Screen";
 import { Stat } from "@/src/components/ui/Stat";
 import { Heading, Text } from "@/src/components/ui/Text";
@@ -148,11 +149,7 @@ export default function Home() {
           </Pressable>
         </View>
         {trails.data?.data.slice(0, 3).map((trail) => (
-          <TrailCard
-            key={trail.id}
-            trail={trail}
-            href={`/(screen)/myRoutes/${trail.id}`}
-          />
+          <TrailCard key={trail.id} trail={trail} />
         ))}
         {trails.data?.data.length === 0 && (
           <EmptyState
@@ -165,17 +162,7 @@ export default function Home() {
         )}
         {!trails.data &&
           (failed ? (
-            <EmptyState
-              icon={Route}
-              title="Nie udało się wczytać tras"
-              description="Sprawdź połączenie z internetem."
-            >
-              <Button
-                title="Spróbuj ponownie"
-                variant="outline"
-                onPress={refresh}
-              />
-            </EmptyState>
+            <ErrorState title="Nie udało się wczytać tras" onRetry={refresh} />
           ) : (
             <Skeleton className="h-40" />
           ))}

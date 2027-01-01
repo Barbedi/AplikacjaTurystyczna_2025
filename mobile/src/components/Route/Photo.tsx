@@ -1,205 +1,181 @@
-import { View, Text, Pressable, Image, ScrollView, Alert } from "react-native";
-import FontAwesome6 from "@expo/vector-icons/build/FontAwesome6";
+import { useState } from "react";
+import { ScrollView, View } from "react-native";
+import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { useState, useEffect } from "react";
+import { Camera, ImageIcon, Images, Trash2 } from "lucide-react-native";
+import ConfirmDeleteModal from "@/src/components/ConfirmDeleteModal";
+import { Button } from "@/src/components/ui/Button";
+import { EmptyState } from "@/src/components/ui/EmptyState";
+import { IconButton } from "@/src/components/ui/IconButton";
+import { queryClient } from "@/src/config/queryClient";
+import { trailQuery } from "@/src/hooks/queries";
 import filesService from "@/src/services/file.service";
 import trailsService from "@/src/services/trails.service";
+import { Trails } from "@/src/types";
 import { toast } from "@/src/utils/toast";
-import { Photo as PhotoType, Trails } from "@/src/types";
 
-// Stała, bo nowa tablica przy każdym renderze zapętla useEffect.
-const NO_PHOTOS: PhotoType[] = [];
+const MAX_SIZE = 5 * 1024 * 1024;
 
 interface PhotoProps {
-  trailId: number;
-  initialPhotos?: PhotoType[];
-  onPhotosUpdate?: (updatedTrail?: Trails) => void;
+  trail: Trails;
   readOnly?: boolean;
 }
 
-const Photo = ({ trailId, initialPhotos = NO_PHOTOS, onPhotosUpdate, readOnly = false }: PhotoProps) => {
-  const [photos, setPhotos] = useState<PhotoType[]>(initialPhotos);
+/** Zdjęcia trasy; właściciel może je dodawać i usuwać. */
+const Photo = ({ trail, readOnly = false }: PhotoProps) => {
+  const [busy, setBusy] = useState(false);
+  const [toDelete, setToDelete] = useState<string | null>(null);
+  const photos = trail.photos ?? [];
 
-  useEffect(() => {
-    setPhotos(initialPhotos);
-  }, [initialPhotos]);
+  const reload = () =>
+    queryClient.invalidateQueries({ queryKey: trailQuery(trail.id).queryKey });
 
-  const processImageResult = async (result: ImagePicker.ImagePickerResult) => {
-    if (!trailId) {
-      toast.error("Błąd wewnętrzny: Brak ID trasy");
+  const upload = async ({
+    canceled,
+    assets,
+  }: ImagePicker.ImagePickerResult) => {
+    const asset = assets?.[0];
+    if (canceled || !asset) return;
+    if (asset.fileSize && asset.fileSize > MAX_SIZE) {
+      toast.error("Plik jest zbyt duży", "Maksymalny rozmiar to 5 MB");
       return;
     }
 
-    if (!result.canceled && result.assets?.[0]) {
-      const asset = result.assets[0];
-
-      if (asset.fileSize && asset.fileSize > 5 * 1024 * 1024) {
-        toast.error("Plik jest zbyt duży", "Maksymalny rozmiar to 5MB");
-        return;
-      }
-
-      const fileToUpload = {
+    setBusy(true);
+    try {
+      const response = await filesService.uploadTrailImage({
         uri: asset.uri,
         name: asset.fileName || "trail_photo.jpg",
         type: asset.mimeType || "image/jpeg",
-      };
+      });
+      const filename = response.data?.file?.filename;
+      if (!filename) throw new Error("Brak nazwy pliku w odpowiedzi");
 
-      try {
-        const response = await filesService.uploadTrailImage(fileToUpload);
-        const filename = response.data?.file?.filename;
-
-        if (!filename) {
-          throw new Error("Brak nazwy pliku w odpowiedzi");
-        }
-
-        const newPhotoData = {
-          image_name: filename,
-          created_at: new Date().toISOString(),
-        };
-
-        await trailsService.updateTrailPhotos(trailId, [newPhotoData]);
-
-        const updatedTrail = await trailsService.getTrailById(trailId);
-
-        setPhotos(updatedTrail.data.photos || []);
-
-        toast.success("Zdjęcie dodane pomyślnie");
-
-        if (onPhotosUpdate) {
-          onPhotosUpdate(updatedTrail.data);
-        }
-      } catch (error) {
-        toast.error("Błąd przesyłania zdjęcia", "Spróbuj ponownie później");
-      }
+      await trailsService.updateTrailPhotos(trail.id, [
+        { image_name: filename, created_at: new Date().toISOString() },
+      ]);
+      await reload();
+      toast.success("Zdjęcie zostało dodane");
+    } catch {
+      toast.error("Nie udało się dodać zdjęcia", "Spróbuj ponownie później");
+    } finally {
+      setBusy(false);
     }
   };
 
   const pickImage = async () => {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [4, 3],
-        quality: 0.8,
-      });
-
-      await processImageResult(result);
-    } catch (error) {
-      toast.error("Błąd galerii");
+      await upload(
+        await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ["images"],
+          allowsEditing: true,
+          aspect: [4, 3],
+          quality: 0.8,
+        }),
+      );
+    } catch {
+      toast.error("Nie udało się otworzyć galerii");
     }
   };
 
   const takePhoto = async () => {
     try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-
-      if (!permission.granted) {
-        toast.error("Brak uprawnień do aparatu!");
+      const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+      if (!granted) {
+        toast.error("Brak dostępu do aparatu", "Włącz go w ustawieniach");
         return;
       }
-
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        quality: 0.8,
-      });
-
-      await processImageResult(result);
-    } catch (error) {
-      toast.error("Błąd aparatu");
+      await upload(
+        await ImagePicker.launchCameraAsync({
+          mediaTypes: ["images"],
+          allowsEditing: true,
+          quality: 0.8,
+        }),
+      );
+    } catch {
+      toast.error("Nie udało się otworzyć aparatu");
     }
   };
 
-  const removeImage = (photoName: string) => {
-    Alert.alert("Usuń zdjęcie", "Czy na pewno chcesz usunąć to zdjęcie?", [
-      { text: "Anuluj", style: "cancel" },
-      {
-        text: "Usuń",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await trailsService.deleteTrailPhoto(trailId, photoName);
-
-            const updatedTrail = await trailsService.getTrailById(trailId);
-
-            setPhotos(updatedTrail.data.photos || []);
-            toast.success("Zdjęcie usunięte");
-
-            onPhotosUpdate?.(updatedTrail.data);
-          } catch (error) {
-            toast.error("Nie udało się usunąć zdjęcia");
-          }
-        },
-      },
-    ]);
+  const remove = async () => {
+    if (!toDelete) return;
+    setBusy(true);
+    try {
+      await trailsService.deleteTrailPhoto(trail.id, toDelete);
+      await reload();
+      toast.success("Zdjęcie zostało usunięte");
+    } catch {
+      toast.error("Nie udało się usunąć zdjęcia", "Spróbuj ponownie");
+    } finally {
+      setBusy(false);
+      setToDelete(null);
+    }
   };
 
   return (
-    <View className="w-full">
-      {!readOnly && (
-        <View className="flex-row gap-4 mb-5">
-          <Pressable
-            className="flex-1 h-32 bg-white/20 rounded-2xl justify-center items-center"
-            onPress={takePhoto}
-          >
-            <FontAwesome6 name="camera" size={30} color="#ffffff" />
-            <Text className="text-white text-center text-sm mt-2">
-              Zrób zdjęcie
-            </Text>
-          </Pressable>
-
-          <Pressable
-            className="flex-1 h-32 bg-white/20 rounded-2xl justify-center items-center"
-            onPress={pickImage}
-          >
-            <FontAwesome6 name="images" size={30} color="#ffffff" />
-            <Text className="text-white text-center text-sm mt-2">
-              Wybierz z galerii
-            </Text>
-          </Pressable>
-        </View>
-      )}
-
+    <View className="gap-4">
       {photos.length > 0 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 12 }}
         >
-          {photos.map((photo, index) => {
-            const url =
-              filesService.getTrailImgUrl(photo.image_name) +
-              `?t=${Date.now()}`;
-
-            return (
-              <View key={index} className="relative">
-                <Image
-                  source={{ uri: url }}
-                  className="w-40 h-40 rounded-2xl bg-black/20"
-                  resizeMode="cover"
+          {photos.map(({ image_name }, index) => (
+            <View key={image_name}>
+              <Image
+                source={{ uri: filesService.getTrailImgUrl(image_name) }}
+                style={{ width: 220, height: 165, borderRadius: 12 }}
+                contentFit="cover"
+                accessibilityLabel={`Zdjęcie ${index + 1} z ${photos.length}`}
+              />
+              {!readOnly && (
+                <IconButton
+                  label={`Usuń zdjęcie ${index + 1}`}
+                  icon={Trash2}
+                  color="destructive"
+                  className="absolute right-2 top-2 bg-card"
+                  onPress={() => setToDelete(image_name)}
                 />
-
-                {!readOnly && (
-                  <Pressable
-                    onPress={() => removeImage(photo.image_name)}
-                    className="absolute top-2 right-2 bg-red-500 rounded-full w-8 h-8 justify-center items-center"
-                  >
-                    <FontAwesome6 name="trash" size={14} color="#ffffff" />
-                  </Pressable>
-                )}
-              </View>
-            );
-          })}
+              )}
+            </View>
+          ))}
         </ScrollView>
       ) : (
-        <View className="py-10 items-center">
-          <FontAwesome6 name="image" size={50} color="#ffffff40" />
-          <Text className="text-white/40 text-center mt-3">
-            Brak zdjęć.
-            {!readOnly && " Dodaj pierwsze zdjęcie!"}
-          </Text>
+        <EmptyState
+          icon={ImageIcon}
+          title="Brak zdjęć"
+          description={readOnly ? undefined : "Dodaj pierwsze zdjęcie z trasy."}
+        />
+      )}
+
+      {!readOnly && (
+        <View className="flex-row gap-3">
+          <Button
+            title="Aparat"
+            icon={Camera}
+            variant="outline"
+            className="flex-1"
+            disabled={busy}
+            onPress={takePhoto}
+          />
+          <Button
+            title="Galeria"
+            icon={Images}
+            variant="outline"
+            className="flex-1"
+            disabled={busy}
+            onPress={pickImage}
+          />
         </View>
       )}
+
+      <ConfirmDeleteModal
+        visible={toDelete !== null}
+        title="Usunąć zdjęcie?"
+        loading={busy}
+        onCancel={() => setToDelete(null)}
+        onConfirm={remove}
+      />
     </View>
   );
 };

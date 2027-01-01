@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { MessageSquareText, UserRound, Users } from "lucide-react-native";
 import { MenuItem, MenuList } from "@/src/components/ui/MenuList";
 import { Screen } from "@/src/components/ui/Screen";
-import { Heading, Text } from "@/src/components/ui/Text";
+import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
+import { Heading } from "@/src/components/ui/Text";
 import {
   loadThemePreference,
   saveThemePreference,
   ThemePreference,
 } from "@/src/theme";
-import { cn } from "@/src/utils/cn";
 
 const items: MenuItem[] = [
   { label: "Społeczność", icon: Users, href: "/(screen)/shared" },
@@ -36,37 +36,15 @@ export default function MoreTab() {
       <MenuList items={items} />
       <View className="gap-3">
         <Heading className="text-xl">Motyw</Heading>
-        <View
-          accessibilityRole="radiogroup"
-          className="flex-row gap-1 rounded-lg bg-muted p-1"
-        >
-          {themes.map(({ value, label }) => (
-            <Pressable
-              key={value}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: theme === value }}
-              onPress={() => {
-                setTheme(value);
-                saveThemePreference(value);
-              }}
-              className={cn(
-                "min-h-11 flex-1 items-center justify-center rounded-md border border-transparent",
-                theme === value && "border-border bg-card",
-              )}
-            >
-              <Text
-                className={cn(
-                  "text-sm",
-                  theme === value
-                    ? "font-sans-medium"
-                    : "text-muted-foreground",
-                )}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <SegmentedControl
+          label="Motyw"
+          options={themes}
+          value={theme}
+          onChange={(value) => {
+            setTheme(value);
+            saveThemePreference(value);
+          }}
+        />
       </View>
     </Screen>
   );

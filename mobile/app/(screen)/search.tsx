@@ -125,7 +125,7 @@ export default function SearchScreen() {
           name: trail.name,
           region: trail.region,
           value: `${trail.length_km} km`,
-          href: `/route/${trail.id}`,
+          href: `/(screen)/trail/${trail.id}`,
         }))}
       />
     </ScrollView>

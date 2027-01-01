@@ -1,18 +1,27 @@
 import { useDeferredValue } from "react";
-import { useQuery } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQueries,
+  useQuery,
+} from "@tanstack/react-query";
 import { OPENWEATHER_API_KEY, WEATHER_CITY } from "@env";
 import { getAuthenticatedUser } from "../config/api";
+import { queryClient } from "../config/queryClient";
+import favouriteTrailsService from "../services/favouriteTrails.service";
 import peaksService from "../services/peaks.service";
 import statisticsService from "../services/statictic.service";
 import trailsService from "../services/trails.service";
 import usersService from "../services/user.service";
 import {
   CurrentWeather,
+  FavoriteTrails,
   ForecastItem,
   Peaks,
   TrailsResponse,
   Users,
 } from "../types";
+import { toast } from "../utils/toast";
 
 export const useProfile = () =>
   useQuery({
@@ -42,6 +51,76 @@ export const useMyTrails = () => {
     enabled: !!userId,
   });
 };
+
+export const useDeleteTrail = () =>
+  useMutation({
+    mutationFn: (trailId: number) => trailsService.deleteTrail(trailId),
+    onSuccess: () => {
+      toast.success("Trasa została usunięta");
+      queryClient.invalidateQueries({ queryKey: ["statistics"] });
+      queryClient.invalidateQueries({ queryKey: ["favourites"] });
+      return queryClient.invalidateQueries({ queryKey: ["trails"] });
+    },
+    onError: () =>
+      toast.error("Nie udało się usunąć trasy", "Spróbuj ponownie"),
+  });
+
+export const trailQuery = (trailId: number) =>
+  queryOptions({
+    queryKey: ["trails", "details", trailId],
+    queryFn: async () => (await trailsService.getTrailById(trailId)).data,
+  });
+
+export const useTrail = (trailId: number) => useQuery(trailQuery(trailId));
+
+export const useRegionTrails = (region: string) =>
+  useQuery({
+    queryKey: ["trails", "region", region],
+    queryFn: async () =>
+      (await trailsService.gettrailByRegionAll(region)).data.data,
+  });
+
+export const useFavourites = () =>
+  useQuery({
+    queryKey: ["favourites"],
+    queryFn: async () =>
+      (await favouriteTrailsService.getFavouriteTrails()).data
+        .data as FavoriteTrails[],
+  });
+
+/** Backend zwraca same id ulubionych, więc trasy pobieramy po jednej. */
+export const useFavouriteTrails = () => {
+  const favourites = useFavourites();
+  const trails = useQueries({
+    queries: (favourites.data ?? []).map(({ trail_id }) =>
+      trailQuery(trail_id),
+    ),
+  });
+  const ready = favourites.isSuccess && trails.every(({ data }) => data);
+  return {
+    data: ready ? trails.flatMap(({ data }) => data ?? []) : undefined,
+    isError: favourites.isError || trails.some(({ isError }) => isError),
+    refetch: () =>
+      Promise.all([
+        favourites.refetch(),
+        ...trails.map(({ refetch }) => refetch()),
+      ]),
+  };
+};
+
+export const useToggleFavourite = () =>
+  useMutation({
+    mutationFn: ({ trailId, add }: { trailId: number; add: boolean }) =>
+      add
+        ? favouriteTrailsService.addFavouriteTrail(trailId)
+        : favouriteTrailsService.removeFavouriteTrail(trailId),
+    onSuccess: (_, { add }) => {
+      toast.success(add ? "Dodano do ulubionych" : "Usunięto z ulubionych");
+      return queryClient.invalidateQueries({ queryKey: ["favourites"] });
+    },
+    onError: () =>
+      toast.error("Nie udało się zmienić ulubionych", "Spróbuj ponownie"),
+  });
 
 /** Wszystkie publiczne trasy; backend nie ma wyszukiwarki tras. */
 export const usePublicTrails = () =>

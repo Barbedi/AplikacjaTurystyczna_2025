@@ -18,6 +18,7 @@ import RouteBottomSheet, {
 import ModalShelterPeak from "../../src/components/map/modalShelterPeak";
 import trailsService from "../../src/services/trails.service";
 import { api, getAuthenticatedUser } from "../../src/config/api";
+import { queryClient } from "../../src/config/queryClient";
 import useGetUsers from "../../src/hooks/useGetUser";
 import FeaturesListService from "../../src/services/featuresList.service";
 import { toast } from "../../src/utils/toast";
@@ -319,6 +320,8 @@ const MapScreen = () => {
                 }
               }
 
+              queryClient.invalidateQueries({ queryKey: ["trails"] });
+              queryClient.invalidateQueries({ queryKey: ["statistics"] });
               toast.success("Trasa została zapisana pomyślnie!", "Gratulacje!");
               setClickedPoints([]);
               setRouteGeoJson(null);

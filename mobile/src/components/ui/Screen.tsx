@@ -4,20 +4,23 @@ import { useTheme } from "@/src/theme";
 
 interface ScreenProps {
   children: React.ReactNode;
+  /** Ekran z nagłówkiem nawigacji, który sam omija pasek stanu. */
+  withHeader?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
 }
 
-/** Przewijany ekran zakładki, z miejscem na pasek stanu. */
+/** Przewijany ekran w kolorach aplikacji. */
 export const Screen = ({
   children,
+  withHeader = false,
   refreshing = false,
   onRefresh,
 }: ScreenProps) => {
   const { colors } = useTheme();
   return (
     <SafeAreaView
-      edges={["top", "left", "right"]}
+      edges={withHeader ? ["left", "right"] : ["top", "left", "right"]}
       style={{ flex: 1, backgroundColor: colors.background }}
     >
       <ScrollView

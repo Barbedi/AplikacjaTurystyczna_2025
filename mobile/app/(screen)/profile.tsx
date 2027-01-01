@@ -13,6 +13,7 @@ import { FontAwesome6 } from "@expo/vector-icons";
 import React from "react";
 import { useEffect } from "react";
 import { getAuthenticatedUser } from "@/src/config/api";
+import { queryClient } from "@/src/config/queryClient";
 import useGetUsers from "@/src/hooks/useGetUser";
 import { useState } from "react";
 import filesService from "@/src/services/file.service";
@@ -212,6 +213,7 @@ const ProfileScreen = () => {
       const message = await updateUser(user.id, updatedUser);
       if (message) {
         setEditMode(false);
+        queryClient.invalidateQueries({ queryKey: ["profile"] });
         await getUserByEmail(user.email || "");
         toast.success("Profil został zaktualizowany");
       }

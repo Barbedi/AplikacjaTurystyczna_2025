@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import ModalAccept from "@/src/components/ModalAcpet";
+import SaveTrailModal from "@/src/components/SaveTrailModal";
 import MapInfo from "@/src/components/map/mapinfo";
 import { RecordingService } from "@/src/services/recording.service";
 import { toast } from "@/src/utils/toast";
@@ -139,7 +139,7 @@ const RecordSummaryScreen = () => {
               <Text className="text-white/70 text-base">Odrzuć trasę</Text>
             </Pressable>
           </View>
-          <ModalAccept
+          <SaveTrailModal
             visible={modalVisible}
             onCancel={() => setModalVisible(false)}
             onConfirm={async (name) => {
