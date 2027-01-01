@@ -9,8 +9,12 @@ import {
 import { OPENWEATHER_API_KEY, WEATHER_CITY } from "@env";
 import { getAuthenticatedUser } from "../config/api";
 import { queryClient } from "../config/queryClient";
+import likeTrailService from "../services/LikeTrail.service";
+import commentSharedService from "../services/commentShared.service";
+import communitytrailsService from "../services/communitytrails.service";
 import favouriteTrailsService from "../services/favouriteTrails.service";
 import peaksService from "../services/peaks.service";
+import reviewService from "../services/review.service";
 import statisticsService from "../services/statictic.service";
 import { TrackingService } from "../services/tracking.service";
 import trackingRecordingService from "../services/trackingRecording.service";
@@ -20,10 +24,13 @@ import userpeaksService from "../services/userpeaks.service";
 import {
   Activity,
   ActivityDetails,
+  CommentShared,
   CurrentWeather,
   FavoriteTrails,
   ForecastItem,
   Peaks,
+  Review,
+  Thread,
   TrailsResponse,
   UserPeak,
   Users,
@@ -172,6 +179,189 @@ export const useDeleteActivity = () =>
     },
     onError: () =>
       toast.error("Nie udało się usunąć aktywności", "Spróbuj ponownie"),
+  });
+
+export const useThreads = () =>
+  useQuery({
+    queryKey: ["community", "list"],
+    queryFn: async () =>
+      (await communitytrailsService.getCommunityTrails()).data as Thread[],
+  });
+
+export const useThread = (id: number) =>
+  useQuery({
+    queryKey: ["community", "details", id],
+    queryFn: async () =>
+      (await communitytrailsService.getCommunityTrailDetails(id))
+        .data as Thread,
+  });
+
+const reloadThreads = () =>
+  queryClient.invalidateQueries({ queryKey: ["community"] });
+
+export const useCreateThread = () =>
+  useMutation({
+    mutationFn: ({
+      trailId,
+      description,
+    }: {
+      trailId?: number;
+      description: string;
+    }) => communitytrailsService.addCommunityTrail(trailId, description),
+    onSuccess: (_, { trailId }) => {
+      toast.success(
+        trailId ? "Trasa została udostępniona" : "Wątek został opublikowany",
+      );
+      queryClient.invalidateQueries({ queryKey: ["statistics"] });
+      reloadThreads();
+    },
+    onError: (error) => {
+      if (isAxiosError(error) && error.response?.status === 409) {
+        toast.info("Ta trasa jest już udostępniona");
+      } else {
+        toast.error("Nie udało się opublikować", "Spróbuj ponownie");
+      }
+    },
+  });
+
+export const useDeleteThread = () =>
+  useMutation({
+    mutationFn: communitytrailsService.deleteCommunityTrail,
+    onSuccess: () => {
+      toast.success("Wątek został usunięty");
+      queryClient.invalidateQueries({ queryKey: ["statistics"] });
+      return queryClient.invalidateQueries({ queryKey: ["community", "list"] });
+    },
+    onError: () =>
+      toast.error("Nie udało się usunąć wątku", "Spróbuj ponownie"),
+  });
+
+const withLike = <T extends { liked_by_user: boolean; like_count: number }>(
+  item: T,
+  like: boolean,
+): T =>
+  item.liked_by_user === like
+    ? item
+    : {
+        ...item,
+        liked_by_user: like,
+        like_count: item.like_count + (like ? 1 : -1),
+      };
+
+const likeFailed = () =>
+  toast.error("Nie udało się zmienić polubienia", "Spróbuj ponownie");
+
+const showThreadLike = (id: number, like: boolean) => {
+  queryClient.setQueryData<Thread[]>(["community", "list"], (threads) =>
+    threads?.map((thread) =>
+      thread.shared_id === id ? withLike(thread, like) : thread,
+    ),
+  );
+  queryClient.setQueryData<Thread>(
+    ["community", "details", id],
+    (thread) => thread && withLike(thread, like),
+  );
+};
+
+/** Serce zmienia się od razu, a potem i tak pobieramy stan z serwera. */
+export const useToggleThreadLike = (id: number) =>
+  useMutation({
+    mutationFn: (like: boolean) =>
+      like ? likeTrailService.likeTrail(id) : likeTrailService.unlikeTrail(id),
+    onMutate: async (like) => {
+      await queryClient.cancelQueries({ queryKey: ["community"] });
+      showThreadLike(id, like);
+    },
+    onError: (_, like) => {
+      showThreadLike(id, !like);
+      likeFailed();
+    },
+    onSettled: reloadThreads,
+  });
+
+export const useComments = (threadId: number) =>
+  useQuery({
+    queryKey: ["community", "comments", threadId],
+    queryFn: async () =>
+      (await commentSharedService.getCommentsBySharedTrailId(threadId)).data,
+  });
+
+export const useToggleCommentLike = (threadId: number) => {
+  const queryKey = ["community", "comments", threadId];
+  const showLike = (id: number, like: boolean) =>
+    queryClient.setQueryData<CommentShared[]>(queryKey, (comments) =>
+      comments?.map((comment) =>
+        comment.id === id ? withLike(comment, like) : comment,
+      ),
+    );
+  return useMutation({
+    mutationFn: ({ id, like }: { id: number; like: boolean }) =>
+      like
+        ? commentSharedService.likeComment(id)
+        : commentSharedService.unlikeComment(id),
+    onMutate: async ({ id, like }) => {
+      await queryClient.cancelQueries({ queryKey });
+      showLike(id, like);
+    },
+    onError: (_, { id, like }) => {
+      showLike(id, !like);
+      likeFailed();
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  });
+};
+
+export const useAddComment = (threadId: number) =>
+  useMutation({
+    mutationFn: (comment: { content: string; parent_id?: number }) =>
+      commentSharedService.addComment({
+        ...comment,
+        shared_trail_id: threadId,
+      }),
+    onSuccess: reloadThreads,
+    onError: () =>
+      toast.error("Nie udało się dodać komentarza", "Spróbuj ponownie"),
+  });
+
+export const useDeleteComment = (threadId: number) =>
+  useMutation({
+    mutationFn: commentSharedService.deleteComment,
+    onSuccess: () => {
+      toast.success("Komentarz został usunięty");
+      queryClient.invalidateQueries({ queryKey: ["community", "list"] });
+      return queryClient.invalidateQueries({
+        queryKey: ["community", "comments", threadId],
+      });
+    },
+    onError: () =>
+      toast.error("Nie udało się usunąć komentarza", "Spróbuj ponownie"),
+  });
+
+export const useMyReviews = () => {
+  const profile = useProfile();
+  const userId = profile.data?.id;
+  const reviews = useQuery({
+    queryKey: ["reviews", userId],
+    queryFn: async () =>
+      (await reviewService.getReviewByUserId(userId!)).data.data as Review[],
+    enabled: !!userId,
+  });
+  return {
+    data: reviews.data,
+    isError: profile.isError || reviews.isError,
+    refetch: () => (userId ? reviews.refetch() : profile.refetch()),
+  };
+};
+
+export const useDeleteReview = () =>
+  useMutation({
+    mutationFn: reviewService.deleteReview,
+    onSuccess: () => {
+      toast.success("Opinia została usunięta");
+      return queryClient.invalidateQueries({ queryKey: ["reviews"] });
+    },
+    onError: () =>
+      toast.error("Nie udało się usunąć opinii", "Spróbuj ponownie"),
   });
 
 export const useAllPeaks = () =>

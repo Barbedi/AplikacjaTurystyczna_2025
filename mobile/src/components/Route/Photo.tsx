@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
 import { Camera, ImageIcon, Images, Trash2 } from "lucide-react-native";
 import ConfirmDeleteModal from "@/src/components/ConfirmDeleteModal";
 import { Button } from "@/src/components/ui/Button";
@@ -12,9 +11,8 @@ import { trailQuery } from "@/src/hooks/queries";
 import filesService from "@/src/services/file.service";
 import trailsService from "@/src/services/trails.service";
 import { Trails } from "@/src/types";
+import { pickImage } from "@/src/utils/pickImage";
 import { toast } from "@/src/utils/toast";
-
-const MAX_SIZE = 5 * 1024 * 1024;
 
 interface PhotoProps {
   trail: Trails;
@@ -30,24 +28,13 @@ const Photo = ({ trail, readOnly = false }: PhotoProps) => {
   const reload = () =>
     queryClient.invalidateQueries({ queryKey: trailQuery(trail.id).queryKey });
 
-  const upload = async ({
-    canceled,
-    assets,
-  }: ImagePicker.ImagePickerResult) => {
-    const asset = assets?.[0];
-    if (canceled || !asset) return;
-    if (asset.fileSize && asset.fileSize > MAX_SIZE) {
-      toast.error("Plik jest zbyt duży", "Maksymalny rozmiar to 5 MB");
-      return;
-    }
+  const add = async (source: "camera" | "library") => {
+    const file = await pickImage(source);
+    if (!file) return;
 
     setBusy(true);
     try {
-      const response = await filesService.uploadTrailImage({
-        uri: asset.uri,
-        name: asset.fileName || "trail_photo.jpg",
-        type: asset.mimeType || "image/jpeg",
-      });
+      const response = await filesService.uploadTrailImage(file);
       const filename = response.data?.file?.filename;
       if (!filename) throw new Error("Brak nazwy pliku w odpowiedzi");
 
@@ -60,40 +47,6 @@ const Photo = ({ trail, readOnly = false }: PhotoProps) => {
       toast.error("Nie udało się dodać zdjęcia", "Spróbuj ponownie później");
     } finally {
       setBusy(false);
-    }
-  };
-
-  const pickImage = async () => {
-    try {
-      await upload(
-        await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ["images"],
-          allowsEditing: true,
-          aspect: [4, 3],
-          quality: 0.8,
-        }),
-      );
-    } catch {
-      toast.error("Nie udało się otworzyć galerii");
-    }
-  };
-
-  const takePhoto = async () => {
-    try {
-      const { granted } = await ImagePicker.requestCameraPermissionsAsync();
-      if (!granted) {
-        toast.error("Brak dostępu do aparatu", "Włącz go w ustawieniach");
-        return;
-      }
-      await upload(
-        await ImagePicker.launchCameraAsync({
-          mediaTypes: ["images"],
-          allowsEditing: true,
-          quality: 0.8,
-        }),
-      );
-    } catch {
-      toast.error("Nie udało się otworzyć aparatu");
     }
   };
 
@@ -156,7 +109,7 @@ const Photo = ({ trail, readOnly = false }: PhotoProps) => {
             variant="outline"
             className="flex-1"
             disabled={busy}
-            onPress={takePhoto}
+            onPress={() => add("camera")}
           />
           <Button
             title="Galeria"
@@ -164,7 +117,7 @@ const Photo = ({ trail, readOnly = false }: PhotoProps) => {
             variant="outline"
             className="flex-1"
             disabled={busy}
-            onPress={pickImage}
+            onPress={() => add("library")}
           />
         </View>
       )}

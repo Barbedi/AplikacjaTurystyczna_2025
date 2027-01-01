@@ -15,12 +15,10 @@ import { Screen } from "@/src/components/ui/Screen";
 import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
 import { Stat } from "@/src/components/ui/Stat";
 import { Heading, Text } from "@/src/components/ui/Text";
-import { useProfile, useTrail } from "@/src/hooks/queries";
+import { useCreateThread, useProfile, useTrail } from "@/src/hooks/queries";
 import { useRefresh } from "@/src/hooks/useRefresh";
-import communitytrailsService from "@/src/services/communitytrails.service";
 import { formatDate2, formatMinutes } from "@/src/utils/format";
 import { getRouteTypeLabel } from "@/src/utils/routeTypeLabels";
-import { toast } from "@/src/utils/toast";
 
 const sections = [
   { value: "map", label: "Mapa" },
@@ -35,21 +33,15 @@ export default function TrailScreen() {
   const [section, setSection] =
     useState<(typeof sections)[number]["value"]>("map");
   const [shareVisible, setShareVisible] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const createThread = useCreateThread();
   const refresh = useRefresh(refetch);
 
-  const share = async (description: string) => {
-    setSharing(true);
-    try {
-      await communitytrailsService.addCommunityTrail(Number(id), description);
-      toast.success("Trasa została udostępniona");
-    } catch {
-      toast.error("Nie udało się udostępnić trasy", "Spróbuj ponownie");
-    } finally {
-      setSharing(false);
-      setShareVisible(false); // okno zasłania komunikat
-    }
-  };
+  const share = (description: string) =>
+    createThread.mutate(
+      { trailId: Number(id), description },
+      // Także po błędzie, bo okno zasłania komunikat.
+      { onSettled: () => setShareVisible(false) },
+    );
 
   if (!trail) {
     return (
@@ -138,7 +130,7 @@ export default function TrailScreen() {
       )}
       <ShareModal
         visible={shareVisible}
-        loading={sharing}
+        loading={createThread.isPending}
         onCancel={() => setShareVisible(false)}
         onConfirm={share}
       />

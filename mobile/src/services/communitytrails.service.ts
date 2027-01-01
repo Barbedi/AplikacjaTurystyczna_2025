@@ -11,7 +11,7 @@ class CommunityTrailsService {
     });
   };
 
-  addCommunityTrail = (trailId: number, description: string) => {
+  addCommunityTrail = (trailId: number | undefined, description: string) => {
     return api.post(
       `/community-trails`,
       { trailId, description },

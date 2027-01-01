@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { isAxiosError } from "axios";
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Images, X } from "lucide-react-native";
 import { Button } from "@/src/components/ui/Button";
@@ -19,14 +18,13 @@ import {
   usePeakSearch,
   useProfile,
 } from "@/src/hooks/queries";
-import filesService from "@/src/services/file.service";
+import filesService, { UploadableFile } from "@/src/services/file.service";
 import peaksService from "@/src/services/peaks.service";
 import userpeaksService from "@/src/services/userpeaks.service";
 import { Peaks } from "@/src/types";
 import { cn } from "@/src/utils/cn";
+import { pickImage } from "@/src/utils/pickImage";
 import { toast } from "@/src/utils/toast";
-
-const MAX_SIZE = 5 * 1024 * 1024;
 
 /** Polska klawiatura wpisuje przecinek zamiast kropki. */
 const toNumber = (text: string) =>
@@ -51,7 +49,7 @@ export default function AddPeakScreen() {
   const [longitude, setLongitude] = useState("");
   const [region, setRegion] = useState("");
   const [description, setDescription] = useState("");
-  const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [photo, setPhoto] = useState<UploadableFile | null>(null);
   const [saving, setSaving] = useState(false);
 
   const peak = picked === undefined ? preselected : picked;
@@ -63,22 +61,8 @@ export default function AddPeakScreen() {
   ].sort((a, b) => a.localeCompare(b, "pl"));
 
   const pickPhoto = async () => {
-    try {
-      const { canceled, assets } = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [4, 3],
-        quality: 0.8,
-      });
-      if (canceled) return;
-      if ((assets[0].fileSize ?? 0) > MAX_SIZE) {
-        toast.error("Plik jest zbyt duży", "Maksymalny rozmiar to 5 MB");
-        return;
-      }
-      setPhoto(assets[0]);
-    } catch {
-      toast.error("Nie udało się otworzyć galerii");
-    }
+    const file = await pickImage("library");
+    if (file) setPhoto(file);
   };
 
   const newPeak = {
@@ -119,11 +103,7 @@ export default function AddPeakScreen() {
       // Zdjęcie najpierw: gdy się nie wyśle, nic nie zostaje zapisane.
       let photoName = "";
       if (photo) {
-        const response = await filesService.uploadPeakImage({
-          uri: photo.uri,
-          name: photo.fileName || "peak.jpg",
-          type: photo.mimeType || "image/jpeg",
-        });
+        const response = await filesService.uploadPeakImage(photo);
         photoName = response.data?.file?.filename;
         if (!photoName) throw new Error("Brak nazwy pliku w odpowiedzi");
       }

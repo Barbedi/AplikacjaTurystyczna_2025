@@ -93,40 +93,36 @@ export interface ExtendedTrail extends Trails {
 }
 
 // ===================== COMMUNITY TRAILS & COMMENTS =====================
-export interface CommunityTrails {
+/** Wątek społeczności: treść, trasa albo jedno i drugie. */
+export interface Thread {
   shared_id: number;
-  user_id: number;
-  trail_id: number;
-  description: string;
+  shared_description: string | null;
   created_at: string;
-}
-
-interface ExtendedCommunityTrails extends CommunityTrails {
+  trail_id: number | null;
+  trail_name: string | null;
+  user_id: number;
   user_name: string;
-  user_profile_image?: string;
-  trail_name: string;
-  shared_description: string;
-}
-
-export interface TrailLike {
-  id: number;
-  user_id: number;
-  shared_trail_id: number;
-  created_at: string;
+  user_profile_image?: string | null;
+  like_count: number;
+  comment_count: number;
+  liked_by_user: boolean;
 }
 
 export interface CommentShared {
-  id?: number;
+  id: number;
   shared_trail_id: number;
   user_id: number;
   content: string;
-  parent_id?: number;
-  created_at?: string;
-  user?: {
+  /** Główny komentarz, pod którym jest ta odpowiedź. */
+  parent_id: number | null;
+  created_at: string;
+  user: {
     id: number;
     name: string;
-    profile_image?: string;
+    profile_image?: string | null;
   };
+  like_count: number;
+  liked_by_user: boolean;
 }
 
 // ===================== PEAKS =====================

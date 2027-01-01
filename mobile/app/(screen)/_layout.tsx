@@ -24,7 +24,8 @@ const titles = {
   "crown/index": "Korony gór",
   "crown/[name]": "Korona",
   "shared/index": "Społeczność",
-  "shared/[id]": "Udostępniona trasa",
+  "shared/new": "Nowy wątek",
+  "shared/[id]": "Wątek",
 };
 
 export default function ScreenLayout() {
