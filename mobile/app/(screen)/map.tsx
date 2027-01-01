@@ -9,6 +9,7 @@ import {
   LineLayer,
   CircleLayer,
 } from "@maplibre/maplibre-react-native";
+import { mapTiles } from "@/src/config/map";
 import { Shelters, Peaks } from "../../src/types";
 import BottomSheet from "@gorhom/bottom-sheet";
 import RouteBottomSheet, {
@@ -16,13 +17,12 @@ import RouteBottomSheet, {
 } from "../../src/components/map/RouteBottomSheet";
 import ModalShelterPeak from "../../src/components/map/modalShelterPeak";
 import trailsService from "../../src/services/trails.service";
-import { getAuthenticatedUser } from "../../src/config/api";
+import { api, getAuthenticatedUser } from "../../src/config/api";
 import useGetUsers from "../../src/hooks/useGetUser";
 import FeaturesListService from "../../src/services/featuresList.service";
 import { toast } from "../../src/utils/toast";
 
 const MapScreen = () => {
-  const MAPTILER_KEY = "DdJo20VMMy7tFRXLTfO6";
   const bottomSheetRef = useRef<RouteBottomSheetRef>(null);
   const { getUserByEmail, usersData } = useGetUsers();
 
@@ -74,15 +74,15 @@ const MapScreen = () => {
   };
 
   useEffect(() => {
-    fetch("http://10.0.2.2:6868/shelters")
-      .then((res) => res.json())
-      .then((json) => setShelters(json.data))
+    api
+      .get("/shelters")
+      .then((res) => setShelters(res.data.data))
       .catch(console.error);
   }, []);
   useEffect(() => {
-    fetch("http://10.0.2.2:6868/peaks")
-      .then((res) => res.json())
-      .then((json) => setPeaks(json.data))
+    api
+      .get("/peaks")
+      .then((res) => setPeaks(res.data.data))
       .catch(console.error);
   }, []);
 
@@ -99,20 +99,13 @@ const MapScreen = () => {
 
     const fetchLocalRoute = async () => {
       try {
-        const res = await fetch("http://10.0.2.2:6868/routing/local", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ points: pointsPayload, routeType }),
+        const res = await api.post("/routing/local", {
+          points: pointsPayload,
+          routeType,
         });
-        if (!res.ok) {
-          console.error("Błąd w odpowiedzi backendu:", res.status);
-          setRouteGeoJson(null);
-          return;
-        }
-        const data = await res.json();
-        setRouteGeoJson(data);
+        setRouteGeoJson(res.data);
       } catch (error) {
-        console.error("Błąd fetch:", error);
+        console.error("Błąd wyznaczania trasy:", error);
         setRouteGeoJson(null);
       }
     };
@@ -133,9 +126,7 @@ const MapScreen = () => {
         <RasterSource
           id="base"
           tileSize={512}
-          tileUrlTemplates={[
-            `https://api.maptiler.com/maps/outdoor-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`,
-          ]}
+          tileUrlTemplates={mapTiles}
         >
           <RasterLayer id="baseLayer" sourceID="base" />
         </RasterSource>

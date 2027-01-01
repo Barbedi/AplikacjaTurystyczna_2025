@@ -9,6 +9,7 @@ import {
   LineLayer,
   UserLocation,
 } from "@maplibre/maplibre-react-native";
+import { mapTiles } from "@/src/config/map";
 import { useState } from "react";
 import FontAwesome6 from "@expo/vector-icons/build/FontAwesome6";
 import { useRouter } from "expo-router";
@@ -18,7 +19,6 @@ import { getAuthenticatedUser } from "../../src/config/api";
 import { toast } from "../../src/utils/toast";
 
 const RecordScreen = () => {
-  const MAPTILER_KEY = "DdJo20VMMy7tFRXLTfO6";
   const { startRecording, stopRecording } = useRouteRecorder();
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -225,9 +225,7 @@ const RecordScreen = () => {
         <RasterSource
           id="base"
           tileSize={512}
-          tileUrlTemplates={[
-            `https://api.maptiler.com/maps/outdoor-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`,
-          ]}
+          tileUrlTemplates={mapTiles}
         >
           <RasterLayer id="baseLayer" sourceID="base" />
         </RasterSource>
