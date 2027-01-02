@@ -139,7 +139,7 @@ W Expo Go aplikacja też się uruchomi, ale bez map, a nagrywanie w tle może ni
 
 ## Widoki aplikacji
 
-Zrzuty pokazują wcześniejszy wygląd aplikacji.
+Zrzuty pokazują wcześniejszy wygląd aplikacji mobilnej oraz aktualny wyglad aplikacji webowej .
 
 _Panel główny_
 ![Panel główny](./images/panel.png)
