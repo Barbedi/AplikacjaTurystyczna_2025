@@ -8,10 +8,6 @@ const likeTrailService = {
   unlikeTrail: async (sharedTrailId: number) => {
     return http.delete(`/like-trail/${sharedTrailId}`);
   },
-
-  getLikesInfo: async (sharedTrailId: number) => {
-    return http.get(`/like-trail/${sharedTrailId}`, { withCredentials: true });
-  },
 };
 
 export default likeTrailService;

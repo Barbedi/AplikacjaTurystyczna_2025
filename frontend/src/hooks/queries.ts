@@ -2,11 +2,14 @@ import { useDeferredValue } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import {
-  ExtendedCommunityTrails,
   FavoriteTrails,
   Feature,
+  Group,
+  GroupListItem,
+  Notifications,
   Peaks,
   Review,
+  Thread,
   Trails,
   User_Activities,
   UserPeak,
@@ -16,8 +19,9 @@ import commentSharedService from "@/services/commentShared.service";
 import communityTrailsService from "@/services/communitytrails.service";
 import favouriteTrailsService from "@/services/favouriteTrails.service";
 import featuresListService from "@/services/featuresList.service";
-import likeTrailService from "@/services/LikeTrail.service";
+import groupsService from "@/services/groups.service";
 import logsService from "@/services/logs.service";
+import notificationsService from "@/services/notifications.service";
 import peaksService from "@/services/peaks.service";
 import reviewService from "@/services/review.service";
 import statisticsService from "@/services/statistics.service";
@@ -35,17 +39,22 @@ export const keys = {
   community: ["community"],
   statistics: ["statistics"],
   activities: ["activities"],
+  notifications: ["notifications"],
+  groups: ["groups"],
 };
+
+export const isNotFound = (error: unknown) =>
+  isAxiosError(error) && error.response?.status === 404;
 
 const useUserId = () => useAuth().user?.id ?? 0;
 
 // Trasy
-export const useMyTrails = (page = 1) => {
+export const useMyTrails = (page = 1, limit?: number) => {
   const userId = useUserId();
   return useQuery({
-    queryKey: [...keys.trails, "mine", page],
+    queryKey: [...keys.trails, "mine", page, limit],
     queryFn: async () =>
-      (await trailsService.getTrailsByUser(String(userId), page)).data,
+      (await trailsService.getTrailsByUser(String(userId), page, limit)).data,
     enabled: userId > 0,
     placeholderData: keepPreviousData,
   });
@@ -205,7 +214,7 @@ export const useUserPeak = (peakId: number) => {
         return (await userPeaksService.getUserPeakById(userId, peakId)).data
           .data;
       } catch (error) {
-        if (isAxiosError(error) && error.response?.status === 404) return null;
+        if (isNotFound(error)) return null;
         throw error;
       }
     },
@@ -226,32 +235,20 @@ export const useCrownPeaks = (crown: "poland" | "beskid", page: number) =>
   });
 
 // Społeczność
-export const useCommunityTrails = () =>
+export const useThreads = () =>
   useQuery({
     queryKey: [...keys.community, "list"],
     queryFn: async () =>
-      (await communityTrailsService.getCommunityTrails())
-        .data as ExtendedCommunityTrails[],
+      (await communityTrailsService.getCommunityTrails()).data as Thread[],
   });
 
-export const useCommunityTrail = (id: number) =>
+export const useThread = (id: number) =>
   useQuery({
     queryKey: [...keys.community, "detail", id],
     queryFn: async () =>
       (await communityTrailsService.getCommunityTrailDetails(id))
-        .data as ExtendedCommunityTrails,
+        .data as Thread,
     enabled: id > 0,
-  });
-
-export const useLikes = (sharedTrailId: number) =>
-  useQuery({
-    queryKey: [...keys.community, "likes", sharedTrailId],
-    queryFn: async () =>
-      (await likeTrailService.getLikesInfo(sharedTrailId)).data as {
-        totalLikes: number;
-        likedByUser: boolean;
-      },
-    enabled: sharedTrailId > 0,
   });
 
 export const useComments = (sharedTrailId: number) =>
@@ -261,6 +258,41 @@ export const useComments = (sharedTrailId: number) =>
       (await commentSharedService.getCommentsBySharedTrailId(sharedTrailId))
         .data,
     enabled: sharedTrailId > 0,
+  });
+
+export const useNotifications = () => {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: keys.notifications,
+    queryFn: async () =>
+      (await notificationsService.getNotifications()).data as Notifications,
+    enabled: userId > 0,
+    refetchInterval: 60_000,
+  });
+};
+
+// Grupy
+export const useGroups = () => {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: [...keys.groups, "list"],
+    queryFn: async () => (await groupsService.getAll()).data as GroupListItem[],
+    enabled: userId > 0,
+    refetchInterval: 60_000,
+  });
+};
+
+/** Odświeża się co kilka sekund, żeby rozmowa i trasa były na bieżąco. */
+export const useGroup = (id: number, messages: number) =>
+  useQuery({
+    queryKey: [...keys.groups, "detail", id, messages],
+    queryFn: async () => (await groupsService.get(id, messages)).data as Group,
+    enabled: id > 0,
+    staleTime: 0,
+    // Brak sieci mija, ale do usuniętej grupy nie ma po co wracać.
+    refetchInterval: ({ state }) => (isNotFound(state.error) ? false : 5000),
+    // Przy wczytywaniu starszych wiadomości zostaje ten sam ekran.
+    placeholderData: (previous) => (previous?.id === id ? previous : undefined),
   });
 
 // Konto

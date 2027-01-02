@@ -7,6 +7,7 @@ import {
   House,
   LucideIcon,
   MapPlus,
+  MessagesSquare,
   MessageSquareText,
   Mountain,
   Route,
@@ -46,7 +47,8 @@ export const navigation: { label?: string; items: NavigationItem[] }[] = [
   {
     label: "Społeczność",
     items: [
-      { path: "community-trails", label: "Społeczność", icon: Users },
+      { path: "community-trails", label: "Społeczność", icon: MessagesSquare },
+      { path: "groups", label: "Grupy", icon: Users },
       { path: "my-reviews", label: "Moje opinie", icon: MessageSquareText },
       {
         path: "moderation",

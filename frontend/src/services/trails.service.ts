@@ -27,8 +27,9 @@ class TrailsService {
     return http.get<Trails>(`/trails/${id}`, { withCredentials: true });
   };
 
-  getTrailsByUser = (userId: string, page: number = 1) => {
-    return http.get<TrailsResponse>(`/trails/user/${userId}?page=${page}`, {
+  getTrailsByUser = (userId: string, page: number = 1, limit?: number) => {
+    return http.get<TrailsResponse>(`/trails/user/${userId}`, {
+      params: { page, limit },
       withCredentials: true,
     });
   };
@@ -54,9 +55,12 @@ class TrailsService {
   };
 
   gettrailByRegion = (region: string, page: number = 1) => {
-    return http.get<TrailsResponse>(`/trails/region/${encodeURIComponent(region)}?page=${page}`, {
-      withCredentials: true,
-    });
+    return http.get<TrailsResponse>(
+      `/trails/region/${encodeURIComponent(region)}?page=${page}`,
+      {
+        withCredentials: true,
+      },
+    );
   };
 
   submitForPublication = (id: number) => {
