@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { RefObject, useEffect, useState } from "react";
+import { Animated, HostInstance, Pressable, View } from "react-native";
 import { Trash2 } from "lucide-react-native";
 import ConfirmDeleteModal from "@/src/components/ConfirmDeleteModal";
 import { Avatar } from "@/src/components/ui/Avatar";
@@ -14,6 +14,7 @@ import {
   useProfile,
   useToggleCommentLike,
 } from "@/src/hooks/queries";
+import { useTheme } from "@/src/theme";
 import { CommentShared } from "@/src/types";
 import { timeAgo } from "@/src/utils/format";
 import CommentForm from "./CommentForm";
@@ -22,19 +23,61 @@ import LikeButton from "./LikeButton";
 const FIRST_COMMENTS = 10;
 const FIRST_REPLIES = 2;
 
+/** Tło, które po chwili gaśnie. Leży pod treścią i nie zmienia układu. */
+const Highlight = () => {
+  const { colors } = useTheme();
+  const [opacity] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    const fade = Animated.timing(opacity, {
+      toValue: 0,
+      delay: 1000,
+      duration: 1500,
+      useNativeDriver: true,
+    });
+    fade.start();
+    return () => fade.stop();
+  }, [opacity]);
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: -6,
+        right: -6,
+        bottom: -6,
+        left: -6,
+        borderRadius: 8,
+        backgroundColor: colors.accent,
+        opacity,
+      }}
+    />
+  );
+};
+
 interface CommentProps {
   comment: CommentShared;
   isMine: boolean;
+  /** Tylko przy komentarzu, do którego prowadzi powiadomienie. */
+  targetRef?: RefObject<HostInstance | null>;
   onReply: () => void;
   onDelete: () => void;
 }
 
-const Comment = ({ comment, isMine, onReply, onDelete }: CommentProps) => {
+const Comment = ({
+  comment,
+  isMine,
+  targetRef,
+  onReply,
+  onDelete,
+}: CommentProps) => {
   const toggleLike = useToggleCommentLike(comment.shared_trail_id);
   const name = comment.user.name;
 
   return (
-    <View className="flex-row gap-3">
+    <View ref={targetRef} className="flex-row gap-3">
+      {targetRef && <Highlight />}
       <Avatar
         name={name}
         image={comment.user.profile_image}
@@ -84,8 +127,19 @@ const Comment = ({ comment, isMine, onReply, onDelete }: CommentProps) => {
   );
 };
 
+interface CommentSectionProps {
+  sharedTrailId: number;
+  /** Komentarz do wyróżnienia; NaN, gdy wątek otwarto bez powiadomienia. */
+  targetId: number;
+  targetRef: RefObject<HostInstance | null>;
+}
+
 /** Komentarze wątku z odpowiedziami i polubieniami. */
-const CommentSection = ({ sharedTrailId }: { sharedTrailId: number }) => {
+const CommentSection = ({
+  sharedTrailId,
+  targetId,
+  targetRef,
+}: CommentSectionProps) => {
   const { data: user } = useProfile();
   const { data: comments, isError, refetch } = useComments(sharedTrailId);
   const deleteComment = useDeleteComment(sharedTrailId);
@@ -95,13 +149,19 @@ const CommentSection = ({ sharedTrailId }: { sharedTrailId: number }) => {
   const [toDelete, setToDelete] = useState<CommentShared | null>(null);
 
   const roots = comments?.filter(({ parent_id }) => !parent_id) ?? [];
-  const visibleRoots = showAll ? roots : roots.slice(0, FIRST_COMMENTS);
+  const target = comments?.find(({ id }) => id === targetId);
+  const targetRootId = target?.parent_id ?? target?.id;
+  const visibleRoots =
+    showAll || roots.slice(FIRST_COMMENTS).some(({ id }) => id === targetRootId)
+      ? roots
+      : roots.slice(0, FIRST_COMMENTS);
 
   const renderComment = (comment: CommentShared) => (
     <Comment
       key={comment.id}
       comment={comment}
       isMine={comment.user_id === user?.id}
+      targetRef={comment.id === targetId ? targetRef : undefined}
       onReply={() => setReplyTo(comment)}
       onDelete={() => setToDelete(comment)}
     />
@@ -119,7 +179,9 @@ const CommentSection = ({ sharedTrailId }: { sharedTrailId: number }) => {
         const replies = comments!
           .filter(({ parent_id }) => parent_id === root.id)
           .reverse();
-        const isExpanded = expanded.includes(root.id);
+        const isExpanded =
+          expanded.includes(root.id) ||
+          replies.slice(FIRST_REPLIES).some(({ id }) => id === targetId);
         const visibleReplies = isExpanded
           ? replies
           : replies.slice(0, FIRST_REPLIES);

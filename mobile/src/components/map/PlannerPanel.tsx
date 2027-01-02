@@ -1,41 +1,31 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import { isAxiosError } from "axios";
 import { useRouter } from "expo-router";
-import { ChevronDown, ChevronUp, Plus, X } from "lucide-react-native";
+import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Charts from "@/src/components/Route/Charts";
 import SaveTrailModal from "@/src/components/SaveTrailModal";
 import DifficultyBadge from "@/src/components/trail/DifficultyBadge";
 import { Button } from "@/src/components/ui/Button";
-import { Card, Skeleton } from "@/src/components/ui/Card";
 import { IconButton } from "@/src/components/ui/IconButton";
 import { SegmentedControl } from "@/src/components/ui/SegmentedControl";
 import { Select } from "@/src/components/ui/Select";
-import { Stat } from "@/src/components/ui/Stat";
 import { Heading, Text } from "@/src/components/ui/Text";
 import { useFeatures, useProfile, useSavePlan } from "@/src/hooks/queries";
 import { RoutePoint, RouteTrail, RouteType } from "@/src/types";
 import { calculateDifficulty } from "@/src/utils/calculateDifficulty";
 import { cn } from "@/src/utils/cn";
 import { formatMinutes } from "@/src/utils/format";
-import { distanceToRoute, summarizeRoute } from "@/src/utils/routeSummary";
-import { routeTypeLabels } from "@/src/utils/routeTypeLabels";
+import { summarizeRoute } from "@/src/utils/routeSummary";
+import { routeTypeOptions } from "@/src/utils/routeTypeLabels";
+import RouteNumbers from "./RouteNumbers";
+import RoutePoints from "./RoutePoints";
 
 // Nazwy jak w bazie: po nich trasy trafiają na listę regionu.
 const regions = ["Tatry", "Beskid Sądecki"].map((value) => ({
   value,
   label: value,
 }));
-const routeTypes = Object.entries(routeTypeLabels).map(([value, label]) => ({
-  value,
-  label,
-}));
-
-const FAR_FROM_TRAIL = 1000; // metrów
-
-const pointName = (point: RoutePoint, index: number) =>
-  point.name ?? `Punkt ${index + 1}`;
 
 interface PlannerPanelProps {
   points: RoutePoint[];
@@ -75,19 +65,6 @@ const PlannerPanel = ({
   const [naming, setNaming] = useState(false);
 
   const summary = useMemo(() => summarizeRoute(route), [route]);
-  // Serwer przesuwa każdy punkt na najbliższy znany szlak, choćby bardzo daleki.
-  const farPoints = useMemo(
-    () =>
-      summary && !isLoading
-        ? points
-            .map((point, index) => ({
-              name: pointName(point, index),
-              distance: distanceToRoute(point, summary.coordinates),
-            }))
-            .filter(({ distance }) => distance > FAR_FROM_TRAIL)
-        : [],
-    [summary, points, isLoading],
-  );
   const difficulty =
     summary &&
     calculateDifficulty(
@@ -162,95 +139,29 @@ const PlannerPanel = ({
             paddingBottom: insets.bottom + 20,
           }}
         >
-          <View className="gap-3">
-            {points.length < 2 && (
-              <Text className="text-muted-foreground">
-                {points.length === 0
-                  ? "Dotknij mapy w miejscu startu albo wybierz szczyt lub schronisko z listy."
-                  : "Start gotowy. Teraz dodaj metę."}
-              </Text>
-            )}
-            {points.length > 0 && (
-              <Card className="overflow-hidden p-0">
-                {points.map((point, index) => (
-                  <View
-                    key={`${index}-${point.coordinates}`}
-                    className={cn(
-                      "flex-row items-center gap-3 py-1 pl-4 pr-1",
-                      index > 0 && "border-t border-border",
-                    )}
-                  >
-                    <Text className="w-5 text-muted-foreground">
-                      {index + 1}.
-                    </Text>
-                    <Text className="flex-1" numberOfLines={1}>
-                      {pointName(point, index)}
-                    </Text>
-                    <IconButton
-                      label={`Usuń z trasy: ${pointName(point, index)}`}
-                      icon={X}
-                      onPress={() => onRemovePoint(index)}
-                    />
-                  </View>
-                ))}
-              </Card>
-            )}
-            <View className="flex-row gap-3">
-              <Button
-                title="Dodaj miejsce"
-                icon={Plus}
-                variant={points.length < 2 ? "default" : "outline"}
-                className="flex-1"
-                onPress={onAddPlace}
-              />
-              {points.length > 0 && (
-                <Button title="Wyczyść" variant="outline" onPress={onClear} />
-              )}
-            </View>
-          </View>
+          <RoutePoints
+            points={points}
+            onAddPlace={onAddPlace}
+            onRemovePoint={onRemovePoint}
+            onClear={onClear}
+          />
 
           <Select
             label="Typ trasy"
-            options={routeTypes}
+            options={routeTypeOptions}
             value={routeType}
             onChange={(value) => onRouteTypeChange(value as RouteType)}
           />
 
-          {!!error && !isLoading && (
-            <View className="gap-3">
-              <Text className="text-destructive">
-                {isAxiosError(error) && error.response?.status === 404
-                  ? "Nie ma szlaku, który łączy te punkty. Usuń jeden z nich albo wybierz inny."
-                  : "Nie udało się wyznaczyć trasy. Sprawdź połączenie."}
-              </Text>
-              <Button
-                title="Spróbuj ponownie"
-                variant="outline"
-                onPress={onRetry}
-              />
-            </View>
-          )}
-          {isLoading && !summary && <Skeleton className="h-40" />}
-
+          <RouteNumbers
+            points={points}
+            summary={summary}
+            isLoading={isLoading}
+            error={error}
+            onRetry={onRetry}
+          />
           {summary && (
             <>
-              {farPoints.map(({ name, distance }, index) => (
-                <Text key={index} className="text-destructive">
-                  {name}: najbliższy szlak, jaki znamy, jest{" "}
-                  {(distance / 1000).toFixed(1)} km stąd. Trasa tam nie dojdzie.
-                </Text>
-              ))}
-              <View
-                className={cn(
-                  "flex-row flex-wrap gap-3",
-                  isLoading && "opacity-50",
-                )}
-              >
-                <Stat label="Długość" value={`${summary.distanceKm} km`} />
-                <Stat label="Czas" value={formatMinutes(summary.minutes)} />
-                <Stat label="Podejścia" value={`${summary.gain} m`} />
-                <Stat label="Zejścia" value={`${summary.loss} m`} />
-              </View>
               <Charts
                 trail={{
                   length_km: summary.distanceKm,

@@ -18,7 +18,7 @@ export const formatDate2 = (dateString: string): string =>
   });
 
 /** 1 minutę, 22 minuty, 12 minut */
-const plural = (n: number, one: string, few: string, many: string) => {
+export const plural = (n: number, one: string, few: string, many: string) => {
   if (n === 1) return `1 ${one}`;
   const isFew = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
   return `${n} ${isFew ? few : many}`;

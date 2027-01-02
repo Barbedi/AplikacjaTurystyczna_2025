@@ -1,4 +1,5 @@
-import { View } from "react-native";
+import { useRef } from "react";
+import { HostInstance, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import CommentSection from "@/src/components/shared/CommentSection";
 import LikeButton from "@/src/components/shared/LikeButton";
@@ -28,7 +29,9 @@ const ThreadTrail = ({ trailId }: { trailId: number }) => {
 };
 
 export default function ThreadScreen() {
-  const id = Number(useLocalSearchParams<{ id: string }>().id);
+  const params = useLocalSearchParams<{ id: string; comment?: string }>();
+  const id = Number(params.id);
+  const target = useRef<HostInstance>(null);
   const { data: thread, isError, refetch } = useThread(id);
   const comments = useComments(id);
   const toggleLike = useToggleThreadLike(id);
@@ -53,7 +56,7 @@ export default function ThreadScreen() {
   }
 
   return (
-    <Screen withHeader {...refresh}>
+    <Screen withHeader scrollTarget={target} {...refresh}>
       <View className="gap-4">
         <View className="flex-row items-center gap-3">
           <Avatar
@@ -78,7 +81,11 @@ export default function ThreadScreen() {
         />
       </View>
 
-      <CommentSection sharedTrailId={id} />
+      <CommentSection
+        sharedTrailId={id}
+        targetId={Number(params.comment)}
+        targetRef={target}
+      />
     </Screen>
   );
 }

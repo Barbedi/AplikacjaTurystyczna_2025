@@ -125,6 +125,73 @@ export interface CommentShared {
   liked_by_user: boolean;
 }
 
+/** Co ktoś zrobił w wątku albo z komentarzem użytkownika. */
+export interface Notification {
+  type: "comment" | "reply" | "thread_like" | "comment_like";
+  thread_id: number;
+  comment_id: number | null;
+  /** Początek komentarza albo nazwa wątku. */
+  text: string;
+  created_at: string;
+  unread: boolean;
+  user: {
+    id: number;
+    name: string;
+    profile_image?: string | null;
+  };
+}
+
+export interface Notifications {
+  data: Notification[];
+  unread: number;
+}
+
+// ===================== GROUPS =====================
+export interface GroupListItem {
+  id: number;
+  name: string;
+  owner_id: number;
+  member_count: number;
+  unread: number;
+}
+
+export interface GroupMember {
+  id: number;
+  name: string;
+  profile_image?: string | null;
+}
+
+export interface GroupMessage {
+  id: number;
+  content: string;
+  created_at: string;
+  user: GroupMember;
+}
+
+export interface GroupTask {
+  id: number;
+  content: string;
+  done: boolean;
+}
+
+export interface Group {
+  id: number;
+  name: string;
+  code: string;
+  owner_id: number;
+  route_points: RoutePoint[];
+  route_type: RouteType;
+  /** Odsyłana przy zapisie, żeby nie nadpisać cudzej zmiany. */
+  route_version: number;
+  route_updated_at: string | null;
+  route_updated_by: string | null;
+  members: GroupMember[];
+  /** Najnowsze wiadomości, od najstarszej. */
+  messages: GroupMessage[];
+  message_count: number;
+  tasks: GroupTask[];
+}
+
 // ===================== PEAKS =====================
 export interface Peaks {
   id: number;
@@ -245,6 +312,7 @@ export type RouteType = Trails["route_type"];
 export interface RoutePoint {
   coordinates: [number, number];
   name?: string;
+  type?: "peak" | "shelter" | "custom";
 }
 
 /** Trasa wyznaczona przez serwer: [długość, szerokość, wysokość]. */

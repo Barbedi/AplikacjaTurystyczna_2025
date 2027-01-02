@@ -6,6 +6,7 @@ interface ConfirmDeleteModalProps {
   visible: boolean;
   title?: string;
   message?: string;
+  confirmLabel?: string;
   loading?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -15,6 +16,7 @@ const ConfirmDeleteModal = ({
   visible,
   title = "Usuń element?",
   message = "Tej operacji nie będzie można cofnąć.",
+  confirmLabel = "Usuń",
   loading,
   onCancel,
   onConfirm,
@@ -28,7 +30,7 @@ const ConfirmDeleteModal = ({
         onPress={onCancel}
       />
       <Button
-        title="Usuń"
+        title={confirmLabel}
         variant="destructive"
         className="flex-1"
         loading={loading}

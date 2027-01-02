@@ -15,6 +15,7 @@ import commentSharedService from "../services/commentShared.service";
 import communitytrailsService from "../services/communitytrails.service";
 import featuresListService from "../services/featuresList.service";
 import favouriteTrailsService from "../services/favouriteTrails.service";
+import notificationsService from "../services/notifications.service";
 import peaksService from "../services/peaks.service";
 import reviewService from "../services/review.service";
 import statisticsService from "../services/statictic.service";
@@ -30,6 +31,7 @@ import {
   CurrentWeather,
   FavoriteTrails,
   ForecastItem,
+  Notifications,
   Peaks,
   Place,
   Review,
@@ -344,6 +346,28 @@ export const useDeleteComment = (threadId: number) =>
     onError: () =>
       toast.error("Nie udało się usunąć komentarza", "Spróbuj ponownie"),
   });
+
+const notificationsQuery = queryOptions({
+  queryKey: ["notifications"],
+  queryFn: async () => (await notificationsService.getNotifications()).data,
+});
+
+export const useNotifications = () => useQuery(notificationsQuery);
+
+/** Pobiera świeżą listę i dopiero ją oznacza jako obejrzaną. */
+export const viewNotifications = async () => {
+  try {
+    await queryClient.fetchQuery({ ...notificationsQuery, staleTime: 0 });
+    await notificationsService.markSeen();
+  } catch {
+    return; // Błąd pokazuje ekran, a licznik zniknie przy następnym wejściu.
+  }
+  // Wyróżnienie nowych zostaje do następnego pobrania listy.
+  queryClient.setQueryData<Notifications>(
+    notificationsQuery.queryKey,
+    (current) => current && { ...current, unread: 0 },
+  );
+};
 
 export const useMyReviews = () => {
   const profile = useProfile();

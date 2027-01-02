@@ -9,3 +9,7 @@ export const routeTypeLabels: Record<RouteType, string> = {
   "back-and-forth": "W tą i z powrotem",
   loop: "Pętla",
 };
+
+export const routeTypeOptions = Object.entries(routeTypeLabels).map(
+  ([value, label]) => ({ value, label }),
+);

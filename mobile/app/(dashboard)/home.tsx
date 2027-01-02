@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Route, Search, UserRound } from "lucide-react-native";
 import CrownProgress from "@/src/components/home/CrownProgress";
+import NotificationBell from "@/src/components/home/NotificationBell";
 import Weather from "@/src/components/home/Weather";
 import TrailCard from "@/src/components/trail/TrailCard";
 import { Button } from "@/src/components/ui/Button";
@@ -21,7 +22,7 @@ import { useTheme } from "@/src/theme";
 
 const refresh = () =>
   Promise.all(
-    ["profile", "statistics", "trails"].map((key) =>
+    ["profile", "statistics", "trails", "notifications"].map((key) =>
       queryClient.invalidateQueries({ queryKey: [key] }),
     ),
   );
@@ -57,7 +58,7 @@ export default function Home() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={handleRefresh}>
-      <View className="flex-row items-center justify-between gap-4">
+      <View className="flex-row items-center justify-between gap-2">
         <View className="flex-1">
           <Heading className="text-3xl">
             {user?.name ? `Cześć, ${user.name}` : "Cześć"}
@@ -66,6 +67,7 @@ export default function Home() {
             Sprawdź pogodę i zaplanuj następne wyjście w góry.
           </Text>
         </View>
+        <NotificationBell />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Mój profil"
