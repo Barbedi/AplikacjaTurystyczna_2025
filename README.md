@@ -9,6 +9,18 @@ telefon ze wspólnym kontem i danymi.
 
 [Dokumentacja API](http://158.180.33.62:6868/api-docs/)
 
+## Widoki aplikacji
+
+_Planer trasy_
+![Planer trasy](./images/mapa_Planer.png)
+
+_Panel główny_
+![Panel główny](./images/panel.png)
+
+_Aplikacja mobilna (wcześniejszy wygląd)_
+<br>
+<img src="./images/stronaglownaM.png" alt="Strona główna aplikacji mobilnej" width="300">
+
 ## Funkcjonalności
 
 - **Planer tras:** trasa po szlakach przez punkty wskazane na mapie, z długością,
@@ -136,16 +148,3 @@ Po zmianie `app.json` lub pakietów: `npx expo prebuild --clean`, a potem znów
 `npx expo run:ios` lub `npx expo run:android`.
 
 W Expo Go aplikacja też się uruchomi, ale bez map, a nagrywanie w tle może nie działać.
-
-## Widoki aplikacji
-
-Zrzuty pokazują wcześniejszy wygląd aplikacji mobilnej oraz aktualny wyglad aplikacji webowej .
-
-_Panel główny_
-![Panel główny](./images/panel.png)
-
-_Planer trasy_
-![Planer trasy](./images/mapa_Planer.png)
-
-_Aplikacja mobilna_
-![Strona główna aplikacji mobilnej](./images/stronaglownaM.png)
