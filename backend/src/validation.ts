@@ -180,6 +180,34 @@ export const commentSchema = z.object({
   parent_id: id.nullish(),
 });
 
+// Grupy
+export const groupSchema = z.object({ name: requiredText(100) });
+export const joinGroupSchema = z.object({
+  // Kod bywa przepisywany małymi literami, z myślnikiem albo spacją.
+  code: z
+    .string()
+    .max(50)
+    .transform((value) => value.toUpperCase().replace(/[^A-Z0-9]/g, ""))
+    .pipe(z.string().length(8, "kod ma 8 znaków")),
+});
+export const groupRouteSchema = z.object({
+  points: z
+    .array(
+      z.object({
+        coordinates: z.tuple([latitude, longitude]),
+        name: optionalText(255),
+        type: z.enum(["peak", "shelter", "custom"]).nullish(),
+      }),
+    )
+    .max(50),
+  route_type: routeType,
+  version: z.number().int().min(0).max(MAX_DB_INT),
+});
+export const groupMessageSchema = z.object({ content: requiredText(2000) });
+export const groupReadSchema = z.object({ message_id: id });
+export const groupTaskSchema = z.object({ content: requiredText(300) });
+export const groupTaskDoneSchema = z.object({ done: z.boolean() });
+
 // Nagrania GPS
 const gpsPoint = z.object({
   lat: latitude,
