@@ -1,119 +1,174 @@
-import {
-  View,
-  Text,
-  ScrollView,
-  Dimensions,
-  Image,
-  Pressable,
-} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { FontAwesome6 } from "@expo/vector-icons";
-import React from "react";
-import { useEffect } from "react";
-import { getAuthenticatedUser } from "@/src/config/api";
-import useGetUsers from "@/src/hooks/useGetUser";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { Pressable, View } from "react-native";
+import { Image } from "expo-image";
+import { useFocusEffect, useRouter } from "expo-router";
+import { Route, Search, UserRound } from "lucide-react-native";
+import CrownProgress from "@/src/components/home/CrownProgress";
+import NotificationBell from "@/src/components/home/NotificationBell";
+import Weather from "@/src/components/home/Weather";
+import TrailCard from "@/src/components/trail/TrailCard";
+import { Button } from "@/src/components/ui/Button";
+import { Card, Skeleton } from "@/src/components/ui/Card";
+import { EmptyState } from "@/src/components/ui/EmptyState";
+import { ErrorState } from "@/src/components/ui/ErrorState";
+import { Screen } from "@/src/components/ui/Screen";
+import { Stat } from "@/src/components/ui/Stat";
+import { Heading, Text } from "@/src/components/ui/Text";
+import { queryClient } from "@/src/config/queryClient";
+import { useMyTrails, useProfile, useStatistics } from "@/src/hooks/queries";
 import filesService from "@/src/services/file.service";
-import TrailsCarousel from "@/src/components/home/TrailsCarousel";
-import Discover from "@/src/components/home/Discover";
-import WeatherWidgetMobile from "@/src/components/home/Weather";
-import { useRouter, useFocusEffect } from "expo-router";
-import { useCallback } from "react";
+import { RecordingService } from "@/src/services/recording.service";
+import { useTheme } from "@/src/theme";
 
-const Home = () => {
-  const { usersData, getUserByEmail } = useGetUsers();
-  const [profileImgUrl, setProfileImgUrl] = useState<string | null>(null);
+const refresh = () =>
+  Promise.all(
+    ["profile", "statistics", "trails", "notifications"].map((key) =>
+      queryClient.invalidateQueries({ queryKey: [key] }),
+    ),
+  );
+
+export default function Home() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const profile = useProfile();
+  const { data: statistics } = useStatistics();
+  const trails = useMyTrails();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const user = profile.data;
+  const failed = profile.isError || trails.isError;
+  const openPlanner = () => router.push("/(screen)/map");
 
   useFocusEffect(
     useCallback(() => {
-      const loadUser = async () => {
-        try {
-          const authData = await getAuthenticatedUser();
-          if (authData?.user?.email) {
-            await getUserByEmail(authData.user.email);
-          }
-        } catch (error) {
-          console.error("Błąd ładowania użytkownika:", error);
-        }
-      };
-
-      loadUser();
-    }, [getUserByEmail]),
+      refresh();
+      // Trasy zakończone bez zasięgu czekają w telefonie na wysłanie.
+      RecordingService.sync().catch(console.warn);
+    }, []),
   );
 
-  const user = usersData?.[0]?.[0];
-
-  useEffect(() => {
-    if (user?.profile_image) {
-      const imgUrl = filesService.getImgUrl(user.profile_image);
-      setProfileImgUrl(imgUrl);
-    } else {
-      setProfileImgUrl(null);
-    }
-  }, [user]);
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([
+      refresh(),
+      queryClient.invalidateQueries({ queryKey: ["weather"] }),
+    ]);
+    setRefreshing(false);
+  };
 
   return (
-    <LinearGradient colors={["#5996eb", "#050c28"]} className="flex-1">
-      <SafeAreaView className="flex-1">
-        <ScrollView
-          contentContainerStyle={{
-            padding: 20,
-            flexGrow: 1,
-            paddingBottom: 60,
-          }}
-          showsVerticalScrollIndicator={false}
+    <Screen refreshing={refreshing} onRefresh={handleRefresh}>
+      <View className="flex-row items-center justify-between gap-2">
+        <View className="flex-1">
+          <Heading className="text-3xl">
+            {user?.name ? `Cześć, ${user.name}` : "Cześć"}
+          </Heading>
+          <Text className="mt-1 text-muted-foreground">
+            Sprawdź pogodę i zaplanuj następne wyjście w góry.
+          </Text>
+        </View>
+        <NotificationBell />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Mój profil"
+          onPress={() => router.push("/(screen)/profile")}
+          className="size-12 items-center justify-center overflow-hidden rounded-full border border-border bg-secondary active:opacity-70"
         >
-          <View className="flex flex-col gap-5">
-            <View className="flex flex-row items-center justify-between">
-              <View className="flex flex-row items-center gap-3">
-                <Pressable onPress={() => router.push("/(dashboard)/profile")}>
-                  {profileImgUrl ? (
-                    <Image
-                      source={{ uri: profileImgUrl }}
-                      className="w-16 h-16 rounded-full border-2 border-white/30"
-                      style={{ objectFit: "cover" }}
-                    />
-                  ) : (
-                    <View className="w-16 h-16 rounded-full bg-white/20 items-center justify-center border-2 border-white/30">
-                      <FontAwesome6
-                        name="circle-user"
-                        size={40}
-                        color="#ffffffaa"
-                      />
-                    </View>
-                  )}
-                </Pressable>
-                <View className="flex flex-col">
-                  <Text className="text-sm text-white/70">Witaj ponownie</Text>
-                  <Text className="text-xl text-white font-bold">
-                    {user?.name || "Użytkowniku"}
-                  </Text>
-                </View>
-              </View>
-              <Pressable onPress={() => router.push("/(screen)/notifications")}>
-                <View className="bg-white/20 w-12 h-12 rounded-full items-center justify-center">
-                  <FontAwesome6 name="bell" size={20} color="#fff" />
-                </View>
-              </Pressable>
-            </View>
+          {user?.profile_image ? (
+            <Image
+              source={{ uri: filesService.getImgUrl(user.profile_image) }}
+              style={{ width: "100%", height: "100%" }}
+              contentFit="cover"
+            />
+          ) : (
+            <UserRound size={22} color={colors["secondary-foreground"]} />
+          )}
+        </Pressable>
+      </View>
 
-            <View className="w-full h-14 rounded-2xl bg-white/20 px-5 flex-row items-center gap-3 ">
-              <FontAwesome6 name="magnifying-glass" size={18} color="#ffffff" />
-              <Text className="text-white/70 text-base">
-                Szukaj tras, szczytów...
-              </Text>
-            </View>
+      <Pressable
+        accessibilityRole="search"
+        onPress={() => router.push("/(screen)/search")}
+        className="h-12 flex-row items-center gap-3 rounded-lg border border-input bg-card px-4 active:bg-accent"
+      >
+        <Search size={18} color={colors["muted-foreground"]} />
+        <Text className="text-muted-foreground">Szukaj tras i szczytów</Text>
+      </Pressable>
 
-            <WeatherWidgetMobile />
-            <Discover />
-            <TrailsCarousel />
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </LinearGradient>
+      <Weather />
+
+      <Card className="gap-4">
+        <Heading>Korony gór</Heading>
+        <CrownProgress
+          title="Korona Gór Polski"
+          href="/(screen)/crown/polish"
+          crown={statistics?.crowns.kgp}
+        />
+        <CrownProgress
+          title="Korona Beskidu Sądeckiego"
+          href="/(screen)/crown/sadecki"
+          crown={statistics?.crowns.kbs}
+        />
+      </Card>
+
+      <View className="flex-row flex-wrap gap-4">
+        <Stat label="Zdobyte szczyty" value={statistics?.allUserPeaks ?? "—"} />
+        <Stat
+          label="Utworzone trasy"
+          value={statistics?.allUserTrails ?? "—"}
+        />
+        <Stat
+          label="Najdłuższa trasa"
+          value={
+            statistics?.longestTrail
+              ? `${statistics.longestTrail.length_km} km`
+              : "—"
+          }
+          detail={statistics?.longestTrail?.name}
+        />
+        <Stat
+          label="Najwyższy szczyt"
+          value={
+            statistics?.highestPeak
+              ? `${statistics.highestPeak.elevation} m`
+              : "—"
+          }
+          detail={statistics?.highestPeak?.name}
+        />
+      </View>
+
+      <View className="gap-3">
+        <View className="flex-row items-center justify-between gap-4">
+          <Heading className="text-xl">Ostatnie trasy</Heading>
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={12}
+            onPress={() => router.push("/(screen)/myRoutes")}
+          >
+            <Text className="font-sans-medium text-sm text-primary">
+              Wszystkie trasy
+            </Text>
+          </Pressable>
+        </View>
+        {trails.data?.data.slice(0, 3).map((trail) => (
+          <TrailCard key={trail.id} trail={trail} />
+        ))}
+        {trails.data?.data.length === 0 && (
+          <EmptyState
+            icon={Route}
+            title="Nie masz jeszcze żadnej trasy"
+            description="Zaznacz na mapie start i metę, a szlak wyznaczymy za Ciebie."
+          >
+            <Button title="Zaplanuj trasę" onPress={openPlanner} />
+          </EmptyState>
+        )}
+        {!trails.data &&
+          (failed ? (
+            <ErrorState title="Nie udało się wczytać tras" onRetry={refresh} />
+          ) : (
+            <Skeleton className="h-40" />
+          ))}
+      </View>
+    </Screen>
   );
-};
-
-export default Home;
+}

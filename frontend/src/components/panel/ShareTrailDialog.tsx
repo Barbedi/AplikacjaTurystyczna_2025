@@ -52,19 +52,18 @@ const ShareTrailDialog = ({ trail }: { trail: Trails }) => {
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <Label htmlFor="share-description">Napisz coś o tej trasie</Label>
+          <Label htmlFor="share-description">Opis (opcjonalnie)</Label>
           <Textarea
             id="share-description"
             rows={4}
+            maxLength={2000}
+            placeholder="Np. najlepiej wyjść przed świtem"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
         </div>
         <DialogFooter>
-          <Button
-            disabled={!description.trim() || share.isPending}
-            onClick={() => share.mutate()}
-          >
+          <Button disabled={share.isPending} onClick={() => share.mutate()}>
             Udostępnij trasę
           </Button>
         </DialogFooter>

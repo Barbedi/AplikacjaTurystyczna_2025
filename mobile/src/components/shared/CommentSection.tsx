@@ -1,165 +1,275 @@
-import { useEffect, useState } from "react";
-import { View, Text, TextInput, Pressable, Image, ScrollView } from "react-native";
-import commentSharedService from "@/src/services/commentShared.service";
-import useGetUsers from "@/src/hooks/useGetUser";
-import { getAuthenticatedUser } from "@/src/config/api";
-import filesService from "@/src/services/file.service";
+import { RefObject, useEffect, useState } from "react";
+import { Animated, HostInstance, Pressable, View } from "react-native";
+import { Trash2 } from "lucide-react-native";
+import ConfirmDeleteModal from "@/src/components/ConfirmDeleteModal";
+import { Avatar } from "@/src/components/ui/Avatar";
+import { Button } from "@/src/components/ui/Button";
+import { Card, Skeleton } from "@/src/components/ui/Card";
+import { ErrorState } from "@/src/components/ui/ErrorState";
+import { IconButton } from "@/src/components/ui/IconButton";
+import { Heading, Text } from "@/src/components/ui/Text";
+import {
+  useComments,
+  useDeleteComment,
+  useProfile,
+  useToggleCommentLike,
+} from "@/src/hooks/queries";
+import { useTheme } from "@/src/theme";
+import { CommentShared } from "@/src/types";
 import { timeAgo } from "@/src/utils/format";
+import CommentForm from "./CommentForm";
+import LikeButton from "./LikeButton";
+
+const FIRST_COMMENTS = 10;
+const FIRST_REPLIES = 2;
+
+/** Tło, które po chwili gaśnie. Leży pod treścią i nie zmienia układu. */
+const Highlight = () => {
+  const { colors } = useTheme();
+  const [opacity] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    const fade = Animated.timing(opacity, {
+      toValue: 0,
+      delay: 1000,
+      duration: 1500,
+      useNativeDriver: true,
+    });
+    fade.start();
+    return () => fade.stop();
+  }, [opacity]);
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: -6,
+        right: -6,
+        bottom: -6,
+        left: -6,
+        borderRadius: 8,
+        backgroundColor: colors.accent,
+        opacity,
+      }}
+    />
+  );
+};
+
+interface CommentProps {
+  comment: CommentShared;
+  isMine: boolean;
+  /** Tylko przy komentarzu, do którego prowadzi powiadomienie. */
+  targetRef?: RefObject<HostInstance | null>;
+  onReply: () => void;
+  onDelete: () => void;
+}
+
+const Comment = ({
+  comment,
+  isMine,
+  targetRef,
+  onReply,
+  onDelete,
+}: CommentProps) => {
+  const toggleLike = useToggleCommentLike(comment.shared_trail_id);
+  const name = comment.user.name;
+
+  return (
+    <View ref={targetRef} className="flex-row gap-3">
+      {targetRef && <Highlight />}
+      <Avatar
+        name={name}
+        image={comment.user.profile_image}
+        size={comment.parent_id ? 28 : 36}
+      />
+      <View className="flex-1">
+        <View className="flex-row flex-wrap items-baseline gap-x-2">
+          <Text className="font-sans-medium">{name}</Text>
+          <Text className="text-sm text-muted-foreground">
+            {timeAgo(comment.created_at)}
+          </Text>
+        </View>
+        <Text>{comment.content}</Text>
+        <View className="flex-row items-center gap-4">
+          <LikeButton
+            liked={comment.liked_by_user}
+            count={comment.like_count}
+            disabled={toggleLike.isPending}
+            onPress={() =>
+              toggleLike.mutate({
+                id: comment.id,
+                like: !comment.liked_by_user,
+              })
+            }
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Odpowiedz: ${name}`}
+            onPress={onReply}
+            className="min-h-11 justify-center active:opacity-60"
+          >
+            <Text className="font-sans-medium text-sm text-muted-foreground">
+              Odpowiedz
+            </Text>
+          </Pressable>
+          {isMine && (
+            <IconButton
+              label="Usuń komentarz"
+              icon={Trash2}
+              className="ml-auto"
+              onPress={onDelete}
+            />
+          )}
+        </View>
+      </View>
+    </View>
+  );
+};
 
 interface CommentSectionProps {
   sharedTrailId: number;
+  /** Komentarz do wyróżnienia; NaN, gdy wątek otwarto bez powiadomienia. */
+  targetId: number;
+  targetRef: RefObject<HostInstance | null>;
 }
 
-export default function CommentSection({ sharedTrailId }: CommentSectionProps) {
-  const { getUserByEmail, usersData } = useGetUsers();
-  const [comments, setComments] = useState<any[]>([]);
-  const [visibleCount, setVisibleCount] = useState(2);
-  const [newComment, setNewComment] = useState("");
+/** Komentarze wątku z odpowiedziami i polubieniami. */
+const CommentSection = ({
+  sharedTrailId,
+  targetId,
+  targetRef,
+}: CommentSectionProps) => {
+  const { data: user } = useProfile();
+  const { data: comments, isError, refetch } = useComments(sharedTrailId);
+  const deleteComment = useDeleteComment(sharedTrailId);
+  const [showAll, setShowAll] = useState(false);
+  const [expanded, setExpanded] = useState<number[]>([]);
+  const [replyTo, setReplyTo] = useState<CommentShared | null>(null);
+  const [toDelete, setToDelete] = useState<CommentShared | null>(null);
 
-  useEffect(() => {
-    const loadUser = async () => {
-      const auth = await getAuthenticatedUser();
-      if (auth?.user?.email) {
-        await getUserByEmail(auth.user.email);
-      }
-    };
-    loadUser();
-  }, []);
+  const roots = comments?.filter(({ parent_id }) => !parent_id) ?? [];
+  const target = comments?.find(({ id }) => id === targetId);
+  const targetRootId = target?.parent_id ?? target?.id;
+  const visibleRoots =
+    showAll || roots.slice(FIRST_COMMENTS).some(({ id }) => id === targetRootId)
+      ? roots
+      : roots.slice(0, FIRST_COMMENTS);
 
-  const currentUser = usersData?.[0]?.[0];
-  const currentAvatar = currentUser?.profile_image
-    ? filesService.getImgUrl(currentUser.profile_image)
-    : "";
-
-  useEffect(() => {
-    const fetchComments = async () => {
-      try {
-        const res = await commentSharedService.getCommentsBySharedTrailId(sharedTrailId);
-        setComments(res.data);
-      } catch (err: any) {
-        if (err.response && err.response.status === 404) {
-          setComments([]);
-        } else {
-          console.log("Error loading comments:", err);
-        }
-      }
-    };
-    fetchComments();
-  }, [sharedTrailId]);
-
-  const handleAddComment = async () => {
-    if (!newComment.trim() || !currentUser?.id) return;
-
-    try {
-      const payload = {
-        shared_trail_id: sharedTrailId,
-        user_id: currentUser.id,
-        content: newComment,
-      };
-
-      const res = await commentSharedService.addComment(payload);
-
-      setComments((prev) => [res.data, ...prev]);
-      setNewComment("");
-    } catch (err) {
-      console.log("Error posting comment:", err);
-    }
-  };
+  const renderComment = (comment: CommentShared) => (
+    <Comment
+      key={comment.id}
+      comment={comment}
+      isMine={comment.user_id === user?.id}
+      targetRef={comment.id === targetId ? targetRef : undefined}
+      onReply={() => setReplyTo(comment)}
+      onDelete={() => setToDelete(comment)}
+    />
+  );
 
   return (
-    <View className="bg-white/10 p-4 mt-4 rounded-2xl border border-white/20">
-      <Text className="text-white text-lg font-semibold mb-3">
-        Komentarze ({comments.length})
-      </Text>
+    <View className="gap-4">
+      <Heading className="text-xl">
+        Komentarze{comments ? ` (${comments.length})` : ""}
+      </Heading>
+      <CommentForm sharedTrailId={sharedTrailId} />
 
-      <View className="flex-row items-start gap-3 mb-4 border-b border-white/20">
-        {currentAvatar ? (
-          <Image
-            source={{ uri: currentAvatar }}
-            className="w-10 h-10 rounded-full bg-white/20"
+      {visibleRoots.map((root) => {
+        // Serwer oddaje najnowsze na początku, a rozmowę czyta się od najstarszych.
+        const replies = comments!
+          .filter(({ parent_id }) => parent_id === root.id)
+          .reverse();
+        const isExpanded =
+          expanded.includes(root.id) ||
+          replies.slice(FIRST_REPLIES).some(({ id }) => id === targetId);
+        const visibleReplies = isExpanded
+          ? replies
+          : replies.slice(0, FIRST_REPLIES);
+        const isReplying =
+          replyTo?.id === root.id || replyTo?.parent_id === root.id;
+
+        return (
+          <Card key={root.id} className="gap-3">
+            {renderComment(root)}
+            {(replies.length > 0 || isReplying) && (
+              <View className="ml-4 gap-3 border-l border-border pl-4">
+                {visibleReplies.map(renderComment)}
+                {replies.length > visibleReplies.length && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setExpanded([...expanded, root.id])}
+                    className="min-h-11 justify-center active:opacity-60"
+                  >
+                    <Text className="font-sans-medium text-sm text-primary">
+                      Pokaż wszystkie odpowiedzi ({replies.length})
+                    </Text>
+                  </Pressable>
+                )}
+                {isReplying && (
+                  <CommentForm
+                    // Nowy adresat zaczyna od pustego pola.
+                    key={replyTo.id}
+                    sharedTrailId={sharedTrailId}
+                    replyTo={{
+                      id: replyTo.id,
+                      name: replyTo.user.name,
+                      mention: !!replyTo.parent_id,
+                    }}
+                    onDone={() => {
+                      setReplyTo(null);
+                      // Nowa odpowiedź jest ostatnia, więc mogłaby być zwinięta.
+                      setExpanded([...expanded, root.id]);
+                    }}
+                  />
+                )}
+              </View>
+            )}
+          </Card>
+        );
+      })}
+
+      {roots.length > visibleRoots.length && (
+        <Button
+          title={`Pokaż wszystkie komentarze (${roots.length})`}
+          variant="outline"
+          onPress={() => setShowAll(true)}
+        />
+      )}
+      {comments?.length === 0 && (
+        <Text className="text-muted-foreground">
+          Nie ma jeszcze komentarzy. Napisz pierwszy.
+        </Text>
+      )}
+      {!comments &&
+        (isError ? (
+          <ErrorState
+            title="Nie udało się wczytać komentarzy"
+            onRetry={refetch}
           />
         ) : (
-          <View className="w-10 h-10 rounded-full bg-white/20 justify-center items-center">
-             <Text className="text-white text-xs">?</Text>
-          </View>
-        )}
+          <Skeleton className="h-24" />
+        ))}
 
-        <View className="flex-1">
-          <TextInput
-            value={newComment}
-            onChangeText={setNewComment}
-            placeholder="Dodaj komentarz..."
-            placeholderTextColor="#ffffff70"
-            className="bg-white/10 text-white p-3 rounded-xl border border-white/20"
-            multiline
-          />
-
-          <Pressable
-            onPress={handleAddComment}
-            className="mt-2 self-end bg-amber-500 px-4 py-2 rounded-xl mb-2"
-          >
-            <Text className="text-white font-semibold">Opublikuj</Text>
-          </Pressable>
-        </View>
-      </View>
-
-      
-      {comments.length === 0 ? (
-  <Text className="text-white/40 text-center mt-3">Brak komentarzy</Text>
-) : (
-  <View>
-    {comments.slice(0, visibleCount).map((c, index) => (
-      <View key={c.id}>
-        
-        {/* KRESKA — TYLKO jeśli to nie pierwszy komentarz */}
-        {index !== 0 && (
-          <View
-            style={{
-              height: 1,
-              backgroundColor: "rgba(255,255,255,0.15)",
-              marginVertical: 10,
-            }}
-          />
-        )}
-
-        {/* TREŚĆ KOMENTARZA */}
-        <View className="flex-row gap-3 ">
-          {c.user?.profile_image ? (
-            <Image
-              source={{ uri: filesService.getImgUrl(c.user.profile_image) }}
-              className="w-10 h-10 rounded-full bg-white/20"
-            />
-          ) : (
-             <View className="w-10 h-10 rounded-full bg-white/20 justify-center items-center">
-                <Text className="text-white text-xs">{c.user?.name?.charAt(0) || "?"}</Text>
-             </View>
-          )}
-
-          <View className="flex-1">
-            <View className="flex-row items-center gap-2">
-              <Text className="text-white font-semibold">{c.user?.name}</Text>
-              <Text className="text-white/40 text-xs">
-                {timeAgo(c.created_at as string)}
-              </Text>
-            </View>
-
-            <Text className="text-white/70 mt-1">{c.content}</Text>
-          </View>
-        </View>
-      </View>
-    ))}
-  </View>
-)}
-
-
-      {comments.length > visibleCount && (
-        <Pressable
-          onPress={() => setVisibleCount((prev) => prev + 2)}
-          className="py-2 mt-2 bg-white/10 rounded-xl items-center"
-        >
-          <Text className="text-white">Pokaż więcej komentarzy</Text>
-        </Pressable>
-      )}
+      <ConfirmDeleteModal
+        visible={toDelete !== null}
+        title="Usunąć komentarz?"
+        message={
+          comments?.some(({ parent_id }) => parent_id === toDelete?.id)
+            ? "Znikną też odpowiedzi na ten komentarz."
+            : undefined
+        }
+        loading={deleteComment.isPending}
+        onCancel={() => setToDelete(null)}
+        onConfirm={() =>
+          toDelete &&
+          deleteComment.mutate(toDelete.id, {
+            // Także po błędzie, bo okno zasłania komunikat.
+            onSettled: () => setToDelete(null),
+          })
+        }
+      />
     </View>
   );
-}
+};
+
+export default CommentSection;

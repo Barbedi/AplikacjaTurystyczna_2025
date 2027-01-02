@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
-import { ChevronDown, MousePointerClick, X } from "lucide-react";
+import { ChevronDown, MousePointerClick } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -29,11 +29,11 @@ import useAuth from "@/hooks/useAuth";
 import featuresListService from "@/services/featuresList.service";
 import trailsService from "@/services/trails.service";
 import { calculateDifficulty } from "@/utils/calculateDifficulty";
-import { calculateElevationGainAndLoss } from "@/utils/elevation";
 import { formatMinutes } from "@/utils/format";
 import { routeTypeLabels } from "@/utils/labels";
-import { timeForWalkHours } from "@/utils/timeforWalk";
+import { summarizeRoute } from "@/utils/routeSummary";
 import ElevationProfile from "../ElevationProfile";
+import PointList from "./PointList";
 
 const regions: Region[] = ["Tatry", "Beskid Sądecki"];
 
@@ -49,34 +49,6 @@ interface PlannerPanelProps {
   onClear: () => void;
   onHoverPoint: (lat: number, lng: number) => void;
 }
-
-/** Długość, czas i podejścia policzone z wyznaczonej trasy. */
-const summarize = (route: RouteTrail | null) => {
-  const feature = route?.features?.[0];
-  if (!feature?.geometry?.coordinates?.length) return null;
-
-  const raw = feature.geometry.coordinates as unknown;
-  const coordinates = (
-    Array.isArray((raw as number[][][])[0][0]) ? (raw as number[][][])[0] : raw
-  ) as number[][];
-  const heights = coordinates
-    .map(([, , height]) => height)
-    .filter((height) => typeof height === "number" && !Number.isNaN(height));
-  const range = heights.length
-    ? heights.reduce((a, b) => Math.max(a, b)) -
-      heights.reduce((a, b) => Math.min(a, b))
-    : 0;
-  const distanceKm = Number((feature.properties.distance / 1000).toFixed(2));
-  const { gain, loss } = calculateElevationGainAndLoss(coordinates);
-
-  return {
-    coordinates,
-    distanceKm,
-    gain: parseInt(gain) || 0,
-    loss: parseInt(loss) || 0,
-    hours: Number(timeForWalkHours(distanceKm, range / 1000, 3)),
-  };
-};
 
 const PlannerPanel = ({
   trail,
@@ -105,7 +77,7 @@ const PlannerPanel = ({
   );
   const [selected, setSelected] = useState(initialFeatures);
 
-  const summary = useMemo(() => summarize(route), [route]);
+  const summary = useMemo(() => summarizeRoute(route), [route]);
   const areFeaturesChanged = selected !== initialFeatures;
   // Sama zmiana nazwy nie może zmienić zapisanej wcześniej trudności.
   const difficulty =
@@ -221,31 +193,7 @@ const PlannerPanel = ({
             </p>
           )}
           {points.length > 0 && (
-            <ol className="max-h-44 overflow-y-auto">
-              {points.map((point, index) => (
-                <li
-                  key={`${index}-${point.coordinates}`}
-                  className="flex items-center gap-3 text-sm"
-                >
-                  <span className="w-5 text-right text-muted-foreground tabular-nums">
-                    {index + 1}.
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {point.name ??
-                      point.coordinates.map((n) => n.toFixed(4)).join(", ")}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Usuń punkt ${index + 1}`}
-                    onClick={() => onRemovePoint(index)}
-                  >
-                    <X />
-                  </Button>
-                </li>
-              ))}
-            </ol>
+            <PointList points={points} onRemove={onRemovePoint} />
           )}
         </section>
 

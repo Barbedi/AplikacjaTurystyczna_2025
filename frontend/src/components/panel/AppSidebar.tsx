@@ -27,7 +27,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { usePendingTrails } from "@/hooks/queries";
+import { useGroups, usePendingTrails } from "@/hooks/queries";
 import useAuth from "@/hooks/useAuth";
 import useLogout from "@/hooks/useLogout";
 import { navigation } from "./navigation";
@@ -40,6 +40,11 @@ const AppSidebar = () => {
   const logout = useLogout();
   const isAdmin = user?.role === "admin";
   const { data: pending = [] } = usePendingTrails(isAdmin);
+  const { data: groups = [] } = useGroups();
+  const badges: Record<string, number> = {
+    moderation: pending.length,
+    groups: groups.reduce((sum, { unread }) => sum + unread, 0),
+  };
   const closeMobile = () => setOpenMobile(false);
 
   const isActive = (path: string) =>
@@ -85,8 +90,8 @@ const AppSidebar = () => {
                           <span>{name}</span>
                         </Link>
                       </SidebarMenuButton>
-                      {path === "moderation" && pending.length > 0 && (
-                        <SidebarMenuBadge>{pending.length}</SidebarMenuBadge>
+                      {badges[path] > 0 && (
+                        <SidebarMenuBadge>{badges[path]}</SidebarMenuBadge>
                       )}
                     </SidebarMenuItem>
                   ))}

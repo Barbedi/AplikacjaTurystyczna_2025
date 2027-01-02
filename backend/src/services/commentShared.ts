@@ -3,92 +3,72 @@ import type { commentSchema } from "../validation";
 import db from "../db";
 import { Err, CommentShared } from "../Types";
 
-async function getCommentsBySharedTrailId(sharedTrailId: number) {
-  const query = `
-    SELECT 
-      cs.id,
-      cs.shared_trail_id,
-      cs.user_id,
-      cs.content,
-      cs.parent_id,
-      cs.created_at,
-      u.id AS user_id,
-      u.name AS user_name,
-      u.profile_image AS user_profile_image
-    FROM shared_trail_comments cs
-    JOIN users u ON cs.user_id = u.id
-    WHERE cs.shared_trail_id = $1
-    ORDER BY cs.created_at DESC;
-  `;
+/** Komentarz z autorem i polubieniami; $1 to zalogowany użytkownik. */
+const COMMENT_QUERY = `
+  SELECT c.id,
+         c.shared_trail_id,
+         c.user_id,
+         c.content,
+         c.parent_id,
+         c.created_at,
+         json_build_object(
+           'id', u.id,
+           'name', u.name,
+           'profile_image', u.profile_image
+         ) AS "user",
+         (SELECT COUNT(*)::int FROM shared_trail_comment_likes l
+           WHERE l.comment_id = c.id) AS like_count,
+         EXISTS (SELECT 1 FROM shared_trail_comment_likes l
+           WHERE l.comment_id = c.id AND l.user_id = $1) AS liked_by_user
+  FROM shared_trail_comments c
+  JOIN users u ON c.user_id = u.id
+`;
 
-  const result = await db.query(query, [sharedTrailId]);
+async function getCommentsBySharedTrailId(
+  sharedTrailId: number,
+  userId: number,
+) {
+  const result = await db.query(
+    `${COMMENT_QUERY} WHERE c.shared_trail_id = $2
+     ORDER BY c.created_at DESC, c.id DESC`,
+    [userId, sharedTrailId],
+  );
+  return result.rows as CommentShared[];
+}
 
-
-  return result.rows.map((row) => ({
-    id: row.id,
-    shared_trail_id: row.shared_trail_id,
-    user_id: row.user_id,
-    content: row.content,
-    parent_id: row.parent_id,
-    created_at: row.created_at,
-    user: {
-      id: row.user_id,
-      name: row.user_name,
-      profile_image: row.user_profile_image,
-    },
-  })) as CommentShared[];
+/**
+ * Odpowiedzi mają jeden poziom: odpowiedź na odpowiedź trafia pod ten sam
+ * główny komentarz, więc usunięcie jednej nie kasuje pozostałych.
+ */
+async function getRootCommentId(parentId: number, sharedTrailId: number) {
+  const result = await db.query(
+    `SELECT COALESCE(parent_id, id) AS root_id FROM shared_trail_comments
+     WHERE id = $1 AND shared_trail_id = $2`,
+    [parentId, sharedTrailId],
+  );
+  if (result.rows.length === 0) throw new Err("Comment not found", 404);
+  return result.rows[0].root_id as number;
 }
 
 async function addComment(
   comment: z.infer<typeof commentSchema> & { user_id: number },
 ) {
-  const query = `
-    WITH new_comment AS (
-      INSERT INTO shared_trail_comments (shared_trail_id, user_id, content, parent_id, created_at)
-      VALUES ($1, $2, $3, $4, NOW())
-      RETURNING *
-    )
-    SELECT 
-      nc.id,
-      nc.shared_trail_id,
-      nc.user_id,
-      nc.content,
-      nc.parent_id,
-      nc.created_at,
-      u.id AS user_id,
-      u.name AS user_name,
-      u.profile_image AS user_profile_image
-    FROM new_comment nc
-    JOIN users u ON nc.user_id = u.id;
-  `;
+  const parentId = comment.parent_id
+    ? await getRootCommentId(comment.parent_id, comment.shared_trail_id)
+    : null;
 
-  const values = [
-    comment.shared_trail_id,
+  const inserted = await db.query(
+    `INSERT INTO shared_trail_comments
+       (shared_trail_id, user_id, content, parent_id, created_at)
+     VALUES ($1, $2, $3, $4, NOW())
+     RETURNING id`,
+    [comment.shared_trail_id, comment.user_id, comment.content, parentId],
+  );
+  const result = await db.query(`${COMMENT_QUERY} WHERE c.id = $2`, [
     comment.user_id,
-    comment.content,
-    comment.parent_id || null,
-  ];
-
-  const result = await db.query(query, values);
-
-  if (result.rowCount === 0) {
-    throw new Err("Failed to add comment", 500);
-  }
-
-  const row = result.rows[0];
-  return {
-    id: row.id,
-    shared_trail_id: row.shared_trail_id,
-    user_id: row.user_id,
-    content: row.content,
-    parent_id: row.parent_id,
-    created_at: row.created_at,
-    user: {
-      id: row.user_id,
-      name: row.user_name,
-      profile_image: row.user_profile_image,
-    },
-  } as CommentShared;
+    inserted.rows[0].id,
+  ]);
+  return result.rows[0] as CommentShared;
 }
 
 async function deleteComment(commentId: number) {
@@ -104,8 +84,27 @@ async function deleteComment(commentId: number) {
   return result.rows[0] as CommentShared;
 }
 
+/** Powtórzone polubienie lub cofnięcie niczego nie zmienia. */
+async function likeComment(userId: number, commentId: number) {
+  await db.query(
+    `INSERT INTO shared_trail_comment_likes (user_id, comment_id)
+     VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+    [userId, commentId],
+  );
+}
+
+async function unlikeComment(userId: number, commentId: number) {
+  await db.query(
+    `DELETE FROM shared_trail_comment_likes
+     WHERE user_id = $1 AND comment_id = $2`,
+    [userId, commentId],
+  );
+}
+
 export default {
   getCommentsBySharedTrailId,
   addComment,
   deleteComment,
+  likeComment,
+  unlikeComment,
 };

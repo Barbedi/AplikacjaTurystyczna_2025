@@ -1,6 +1,7 @@
 import axios, { AxiosError, AxiosRequestConfig } from "axios";
 import { API_URL } from "@env";
 import * as SecureStore from "expo-secure-store";
+import { queryClient } from "./queryClient";
 
 const ACCESS_TOKEN_KEY = "HIKEUP_ACCESS_TOKEN";
 const REFRESH_TOKEN_KEY = "HIKEUP_REFRESH_TOKEN";
@@ -11,7 +12,17 @@ export const api = axios.create({
   timeout: 15000,
 });
 
+if (!API_URL) {
+  console.error("Brak API_URL. Skopiuj mobile/.env.example jako mobile/.env.");
+}
+
 let authToken: string | null = null;
+let onSessionExpired = () => {};
+
+/** Wywoływane, gdy sesji nie da się już odnowić. */
+export const setSessionExpiredHandler = (handler: () => void) => {
+  onSessionExpired = handler;
+};
 
 export const setAuthToken = (token: string | null) => {
   authToken = token;
@@ -39,6 +50,7 @@ export const clearTokens = async () => {
   await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
   await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
   setAuthToken(null);
+  queryClient.clear(); // następna osoba nie zobaczy cudzych danych
 };
 
 export const loginUser = async (email: string, password: string) => {
@@ -62,7 +74,22 @@ export const logoutUser = async () => {
   }
 };
 
-const refreshAccessToken = async (): Promise<string | null> => {
+/**
+ * Sprawdza zapisaną sesję przy starcie. Bez zasięgu wpuszcza do aplikacji,
+ * bo w górach to normalne, a serwer i tak sprawdzi token później.
+ */
+export const restoreSession = async () => {
+  if (!(await loadTokens())) return false;
+  try {
+    await getAuthenticatedUser();
+    return true;
+  } catch (error) {
+    const status = (error as AxiosError).response?.status;
+    return status !== 401 && status !== 403;
+  }
+};
+
+const requestNewToken = async (): Promise<string | null> => {
   const refreshToken = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
   if (!refreshToken) return null;
 
@@ -70,18 +97,43 @@ const refreshAccessToken = async (): Promise<string | null> => {
     const res = await api.post("/refresh", { refreshToken });
     const { token, refreshToken: newRefresh } = res.data;
     if (token) await saveTokens(token, newRefresh);
-    return token;
-  } catch (err) {
-    console.warn("❌ Nie udało się odświeżyć tokena");
-    await clearTokens();
+    return token ?? null;
+  } catch (error) {
+    // Brak sieci nie wylogowuje; robi to dopiero odmowa serwera.
+    const status = (error as AxiosError).response?.status;
+    if (status === 401 || status === 403) {
+      await clearTokens();
+      onSessionExpired();
+    }
     return null;
   }
+};
+
+let refreshing: Promise<string | null> | null = null;
+
+/** Kilka zapytań naraz czeka na jedno odnowienie. */
+const refreshAccessToken = () => {
+  refreshing ??= requestNewToken().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
 };
 
 interface RetryableAxiosRequest extends AxiosRequestConfig {
   _retry?: boolean;
   headers?: Record<string, any>;
 }
+
+const SESSION_PATHS = ["/login", "/register", "/refresh", "/logout"];
+
+// Zadanie GPS może wystartować w tle, zanim ekran wczyta token.
+api.interceptors.request.use(async (config) => {
+  if (!authToken && !SESSION_PATHS.includes(config.url ?? "")) {
+    const token = await loadTokens();
+    if (token) config.headers.set("Authorization", `Bearer ${token}`);
+  }
+  return config;
+});
 
 api.interceptors.response.use(
   (response) => response,
@@ -91,7 +143,8 @@ api.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       originalRequest &&
-      !originalRequest._retry
+      !originalRequest._retry &&
+      !SESSION_PATHS.includes(originalRequest.url ?? "")
     ) {
       originalRequest._retry = true;
 

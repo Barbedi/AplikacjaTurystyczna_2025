@@ -1,62 +1,43 @@
-import { View, Text, Image, ScrollView, Pressable } from "react-native";
-import { useEffect } from "react";
+import { Pressable, View } from "react-native";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
+import { Heading, Text } from "@/src/components/ui/Text";
 
-const images = {
-  tatry: require("../../../assets/DiscoverPhoto/FullSizeRender.webp"),
-  sadecki: require("../../../assets/DiscoverPhoto/FullSizeRender2.webp"),
-  wyspowy: require("../../../assets/DiscoverPhoto/IMG_4048.webp"),
-};
-
-const modules = [
-  { title: "Tatry", photo: images.tatry },
-  { title: "Beskid Sądecki", photo: images.sadecki },
-  { title: "Beskid Wyspowy", photo: images.wyspowy },
+const regions = [
+  { name: "Tatry", photo: require("@/assets/photos/tatry.webp") },
+  {
+    name: "Beskid Sądecki",
+    photo: require("@/assets/photos/beskid-sadecki.webp"),
+  },
+  {
+    name: "Beskid Wyspowy",
+    photo: require("@/assets/photos/beskid-wyspowy.webp"),
+  },
 ];
 
+/** Publiczne trasy według regionu. */
 const Discover = () => {
   const router = useRouter();
-
-  useEffect(() => {
-    Image.prefetch(Image.resolveAssetSource(images.tatry).uri);
-    Image.prefetch(Image.resolveAssetSource(images.sadecki).uri);
-    Image.prefetch(Image.resolveAssetSource(images.wyspowy).uri);
-  }, []);
-
   return (
-    <View className="bg-white/20 backdrop-blur-sm p-4 rounded-2xl">
-      <Text className="text-xl font-semibold text-white mb-3 mx-2">
-        Odkryj trasy w ...
-      </Text>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 9, gap: 15 }}
-      >
-        {modules.map((item, index) => (
+    <View className="gap-3">
+      <Heading className="text-xl">Odkryj regiony</Heading>
+      <View className="flex-row gap-3">
+        {regions.map(({ name, photo }) => (
           <Pressable
-            key={index}
-            className="w-28 items-center mt-2"
-            onPress={() => router.push(`/region/${item.title}`)}
+            key={name}
+            accessibilityRole="link"
+            onPress={() => router.push(`/region/${name}`)}
+            className="flex-1 gap-2 active:opacity-70"
           >
-            <View className="w-28 h-28 rounded-full overflow-hidden bg-black/30">
-              <Image
-                source={item.photo}
-                style={{ width: "100%", height: "100%" }}
-                resizeMode="cover"
-              />
-            </View>
-
-            <Text
-              className="text-white font-medium text-center mt-2"
-              numberOfLines={2}
-            >
-              {item.title}
-            </Text>
+            <Image
+              source={photo}
+              style={{ width: "100%", aspectRatio: 1, borderRadius: 12 }}
+              contentFit="cover"
+            />
+            <Text className="text-center font-sans-medium text-sm">{name}</Text>
           </Pressable>
         ))}
-      </ScrollView>
+      </View>
     </View>
   );
 };

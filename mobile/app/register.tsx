@@ -1,158 +1,102 @@
-import "../global.css";
 import { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
+import { TextInputProps, View } from "react-native";
+import { Link, useRouter } from "expo-router";
+import AuthLayout from "@/src/components/AuthLayout";
+import { Button } from "@/src/components/ui/Button";
+import { Field } from "@/src/components/ui/Field";
+import { Text } from "@/src/components/ui/Text";
 import rejestracjaService from "@/src/services/rejestracja.service";
+import { toast } from "@/src/utils/toast";
 
-const Register = () => {
+const emptyForm = { name: "", email: "", password: "", confirmPassword: "" };
+
+const password: TextInputProps = {
+  secureTextEntry: true,
+  autoComplete: "new-password",
+  textContentType: "newPassword",
+};
+
+const fields: ({ name: keyof typeof emptyForm; label: string } & TextInputProps)[] =
+  [
+    { name: "name", label: "Nazwa użytkownika", autoComplete: "name" },
+    {
+      name: "email",
+      label: "E-mail",
+      keyboardType: "email-address",
+      autoCapitalize: "none",
+      autoCorrect: false,
+      autoComplete: "email",
+    },
+    { name: "password", label: "Hasło (co najmniej 8 znaków)", ...password },
+    { name: "confirmPassword", label: "Powtórz hasło", ...password },
+  ];
+
+function validate(form: typeof emptyForm) {
+  if (form.name.trim().length < 3) return "Nazwa musi mieć co najmniej 3 znaki";
+  if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return "Podaj poprawny e-mail";
+  if (form.password.length < 8) return "Hasło musi mieć co najmniej 8 znaków";
+  if (form.password !== form.confirmPassword) return "Hasła nie są zgodne";
+}
+
+export default function Register() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [name, setName] = useState("");
+  const [form, setForm] = useState(emptyForm);
+  const [loading, setLoading] = useState(false);
 
-  const submitHandler = async () => {
+  const handleRegister = async () => {
+    if (loading) return;
+    const problem = validate(form);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+
+    setLoading(true);
     try {
-      if (
-        !name.trim() ||
-        !email.trim() ||
-        !password.trim() ||
-        !confirmPassword.trim()
-      ) {
-        Alert.alert("Błąd", "Uzupełnij wszystkie pola");
-        return;
-      }
-
-      if (password !== confirmPassword) {
-        Alert.alert("Błąd", "Hasła nie są identyczne");
-        return;
-      }
-
-      const response = await rejestracjaService.create({
-        name,
-        email,
-        password,
+      await rejestracjaService.create({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
       });
-
-      if (response.status === 201) {
-        console.log("✅ Zarejestrowano pomyślnie:", response.data);
-        Alert.alert("Sukces", "Konto utworzono pomyślnie!");
-        router.replace("/login");
-      }
+      toast.success("Konto gotowe", "Możesz się zalogować");
+      router.replace("/login");
     } catch (error: any) {
-      console.error("Błąd rejestracji:", error);
-
-      if (error?.response?.status === 409) {
-        Alert.alert(
-          "Uwaga",
-          "Użytkownik o podanym adresie e-mail już istnieje",
-        );
-        return;
-      }
-
-      Alert.alert(
-        "Błąd",
-        "Nie udało się zarejestrować. Spróbuj ponownie później.",
+      toast.error(
+        error?.response?.status === 409
+          ? "Użytkownik o podanym adresie e-mail już istnieje"
+          : "Nie udało się utworzyć konta. Spróbuj ponownie później.",
       );
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <LinearGradient
-      colors={["#5996eb", "#1a2b5c", "#050c28"]}
-      className="flex-1"
+    <AuthLayout
+      title="Zarejestruj się"
+      text="Dołącz do odkrywców górskich tras. Rejestracja zajmie chwilę."
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="flex-1 justify-center items-center px-6"
-      >
-        <View className="mb-8 items-center">
-          <Text className="text-7xl text-white font-bold">HikeUp</Text>
-          <Text className="text-white/70 text-md tracking-wide">
-            Twoje góry. Twoja przygoda. Twój start.
-          </Text>
-        </View>
-        <View className="bg-white/15 backdrop-blur-lg p-8 rounded-3xl w-full max-w-sm border border-white/20">
-          <Text className="text-white text-3xl font-bold text-center mb-6 tracking-wide">
-            Zarejestruj się
-          </Text>
-          <View className="mb-4 flex-row items-center bg-white/10 rounded-2xl border border-white/20 px-4 py-3">
-            <FontAwesome6 name="user" size={18} color="#ffffff80" />
-            <TextInput
-              placeholder="Nazwa użytkownika"
-              placeholderTextColor="#ffffff80"
-              value={name}
-              onChangeText={setName}
-              className="flex-1 ml-3 text-white text-base"
-            />
-          </View>
-          <View className="mb-4 flex-row items-center bg-white/10 rounded-2xl border border-white/20 px-4 py-3">
-            <FontAwesome6 name="envelope" size={18} color="#ffffff80" />
-            <TextInput
-              placeholder="Email"
-              placeholderTextColor="#ffffff80"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              className="flex-1 ml-3 text-white text-base"
-            />
-          </View>
-          <View className="mb-4 flex-row items-center bg-white/10 rounded-2xl border border-white/20 px-4 py-3">
-            <FontAwesome6 name="lock" size={18} color="#ffffff80" />
-            <TextInput
-              placeholder="Hasło"
-              placeholderTextColor="#ffffff80"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              className="flex-1 ml-3 text-white text-base"
-            />
-          </View>
-          <View className="mb-6 flex-row items-center bg-white/10 rounded-2xl border border-white/20 px-4 py-3">
-            <FontAwesome6 name="lock" size={18} color="#ffffff80" />
-            <TextInput
-              placeholder="Powtórz hasło"
-              placeholderTextColor="#ffffff80"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-              className="flex-1 ml-3 text-white text-base"
-            />
-          </View>
-          <Pressable
-            onPress={submitHandler}
-            className="w-full py-3 rounded-2xl items-center"
-            style={({ pressed }) => ({
-              backgroundColor: pressed ? "#1e40af" : "#2563eb",
-              opacity: pressed ? 0.85 : 1,
-            })}
-          >
-            <View className="flex-row items-center gap-2">
-              <Text className="text-white text-lg font-bold">Zarejestruj</Text>
-              <FontAwesome6 name="arrow-right" size={18} color="#ffffff" />
-            </View>
-          </Pressable>
-        </View>
-        <View className="mt-6 flex-row items-center">
-          <Text className="text-white/60 text-base">Masz konto? </Text>
-          <Pressable onPress={() => router.replace("/login")}>
-            <Text className="text-white font-bold text-base">Zaloguj się</Text>
-          </Pressable>
-        </View>
-      </KeyboardAvoidingView>
-    </LinearGradient>
+      <View className="gap-5">
+        {fields.map(({ name, ...field }) => (
+          <Field
+            key={name}
+            value={form[name]}
+            onChangeText={(value) => setForm({ ...form, [name]: value })}
+            {...field}
+          />
+        ))}
+        <Button
+          title="Zarejestruj się"
+          onPress={handleRegister}
+          loading={loading}
+        />
+      </View>
+      <View className="flex-row flex-wrap items-center">
+        <Text className="text-muted-foreground">Masz już konto? </Text>
+        <Link href="/login" replace className="py-2">
+          <Text className="font-sans-medium text-primary">Zaloguj się</Text>
+        </Link>
+      </View>
+    </AuthLayout>
   );
-};
-
-export default Register;
+}

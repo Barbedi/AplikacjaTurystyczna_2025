@@ -30,6 +30,8 @@ const Recommended = lazy(() => import("./pages/Manager/Recommended"));
 const FavoriteRoutes = lazy(() => import("./pages/Manager/FavoriteRoutes"));
 const CommunityList = lazy(() => import("./pages/Manager/CommunityList"));
 const CommunityTrails = lazy(() => import("./pages/Manager/CommunityTrails"));
+const Groups = lazy(() => import("./pages/Manager/Groups"));
+const GroupPage = lazy(() => import("./pages/Manager/GroupPage"));
 const Statistics = lazy(() => import("./pages/Manager/Statistics"));
 const Moderation = lazy(() => import("./pages/Manager/Moderation"));
 
@@ -92,6 +94,8 @@ const router = createBrowserRouter([
           { path: "community-trails", element: <CommunityList /> },
           { path: "community-trails/:id", element: <CommunityTrails /> },
           { path: "community-trails/edit/:id", element: <EditTrailPage /> },
+          { path: "groups", element: <Groups /> },
+          { path: "groups/:id", element: <GroupPage /> },
           { path: "statistics", element: <Statistics /> },
           {
             path: "moderation",

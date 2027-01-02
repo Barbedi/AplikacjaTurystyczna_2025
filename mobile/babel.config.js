@@ -15,15 +15,6 @@ module.exports = function (api) {
           allowUndefined: true,
         },
       ],
-      [
-        "module-resolver",
-        {
-          root: ["."],
-          alias: {
-            "@": "./",
-          },
-        },
-      ],
       "react-native-reanimated/plugin",
     ],
   };

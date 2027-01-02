@@ -1,5 +1,5 @@
 import { api } from "@/src/config/api"; // Twój axios wrapper z tokenami
-import { Filter, Sort } from "@/src/types";
+import { Filter, Sort, Users } from "@/src/types";
 
 export interface User {
   id: number;
@@ -50,7 +50,7 @@ class UsersService {
   };
 
   // 🔹 Aktualizuj dane użytkownika (np. imię, rola, itp.)
-  update = async (id: number, data: Partial<User>) => {
+  update = async (id: number, data: Partial<Users>) => {
     if (!id || !data) throw new Error("ID i dane są wymagane");
     return api.patch(`/users/${id}`, data);
   };

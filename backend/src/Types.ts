@@ -54,8 +54,8 @@ interface FavoriteTrails {
 interface CommunityTrails {
   id: number;
   user_id: number;
-  trail_id: number;
-  description: string;
+  trail_id: number | null;
+  description: string | null;
   created_at: string;
 }
 interface TrailLike {
@@ -84,13 +84,15 @@ interface CommentShared {
   shared_trail_id: number;
   user_id: number;
   content: string;
-  parent_id?: number;
+  parent_id?: number | null;
   created_at: string;
   user?: {
     id: number;
     name: string;
     profile_image?: string;
   };
+  like_count?: number;
+  liked_by_user?: boolean;
 }
 interface Review {
   id?: number;

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import AppSidebar from "@/components/panel/AppSidebar";
+import NotificationBell from "@/components/panel/NotificationBell";
 import PanelBreadcrumb from "@/components/panel/PanelBreadcrumb";
 import ThemeToggle from "@/components/panel/ThemeToggle";
 import {
@@ -13,8 +14,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 /** Układ panelu: menu z boku, pasek z położeniem i treść. */
 const Manager = () => {
-  // Planer zajmuje całe miejsce, żeby mapa była jak największa.
-  const isPlanner = /\/(plan|edit)-route/.test(useLocation().pathname);
+  // Ekran z mapą zajmuje całe miejsce, żeby była jak największa.
+  const isPlanner = /\/((plan|edit)-route|groups\/\d)/.test(
+    useLocation().pathname,
+  );
 
   return (
     <TooltipProvider>
@@ -26,7 +29,8 @@ const Manager = () => {
           <div className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background px-4">
             <SidebarTrigger className="-ml-1" />
             <PanelBreadcrumb />
-            <div className="ml-auto">
+            <div className="ml-auto flex">
+              <NotificationBell />
               <ThemeToggle />
             </div>
           </div>

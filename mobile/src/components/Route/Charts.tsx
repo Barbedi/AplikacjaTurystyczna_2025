@@ -1,183 +1,106 @@
-import React, { useMemo } from "react";
-import { Text, View, Dimensions } from "react-native";
+import { useMemo } from "react";
+import { useWindowDimensions, View } from "react-native";
+import { ChartArea } from "lucide-react-native";
 import { LineChart } from "react-native-gifted-charts";
-import { Trails } from "../../types";
+import { Card } from "@/src/components/ui/Card";
+import { EmptyState } from "@/src/components/ui/EmptyState";
+import { Heading } from "@/src/components/ui/Text";
+import { useTheme } from "@/src/theme";
+import { Trails } from "@/src/types";
 
-const CHART_CONFIG = {
-  colors: {
-    primary: "#A855F7",
-    gradientStart: "#A855F7",
-    gradientEnd: "#232D4B",
-    text: "#cbd5e1",
-    axis: "#ffffff20",
-    textMuted: "#94a3b8",
-  },
-  layout: {
-    height: 180,
-    maxPoints: 60,
-    yAxisBuffer: { bottom: 0.1, top: 0.15 },
-  },
-};
+const MAX_POINTS = 60;
+const Y_LABELS = 40;
+// Marginesy ekranu (40), karty (32) i jej ramka (2).
+const OUTER_SPACE = 74;
+const LABEL_WIDTH = 44;
 
-interface ElevationDataProps {
-  trail?: Trails;
+interface ChartsProps {
+  trail: Pick<Trails, "geometry"> & { length_km: number | string };
 }
 
-const useChartData = (trail: Trails | undefined, chartWidth: number) => {
-  return useMemo(() => {
-    const defaultResult = {
-      elevationData: [],
-      yAxisOffset: 0,
-      maxValue: 100,
-      spacing: 0,
-      totalDistanceKm: 0,
-      hasData: false,
-    };
+/** Profil wysokości trasy. */
+const Charts = ({ trail }: ChartsProps) => {
+  const { colors } = useTheme();
+  const width = useWindowDimensions().width - OUTER_SPACE - Y_LABELS;
 
-    if (!trail?.geometry?.coordinates) return defaultResult;
-
-    const coords = trail.geometry.coordinates as [number, number, number][];
-    const totalDistanceKm = Number(trail.length_km) || 0;
-
-    const step =
-      coords.length > CHART_CONFIG.layout.maxPoints
-        ? Math.ceil(coords.length / CHART_CONFIG.layout.maxPoints)
-        : 1;
-
-    const sampledCoords = coords.filter((_, index) => index % step === 0);
-
-    const lastCoord = coords[coords.length - 1];
-    if (sampledCoords[sampledCoords.length - 1] !== lastCoord) {
-      sampledCoords.push(lastCoord);
-    }
-
-    const elevations = sampledCoords
-      .map((c) => c[2])
-      .filter((e) => !isNaN(e) && e != null);
-
-    if (elevations.length === 0) return defaultResult;
-
-    const minElevation = Math.min(...elevations);
-    const maxElevation = Math.max(...elevations);
-    const elevationRange = maxElevation - minElevation;
-
-    const yAxisOffset = Math.floor(
-      Math.max(
-        0,
-        minElevation - elevationRange * CHART_CONFIG.layout.yAxisBuffer.bottom,
-      ),
+  const profile = useMemo(() => {
+    const coordinates = (trail.geometry?.coordinates ?? []).filter(
+      ([, , height]) => Number.isFinite(height),
     );
-    const maxValue = Math.ceil(
-      maxElevation + elevationRange * CHART_CONFIG.layout.yAxisBuffer.top,
-    );
+    if (coordinates.length < 2) return null;
 
-    const spacing = chartWidth / sampledCoords.length;
+    const step = Math.ceil(coordinates.length / MAX_POINTS);
+    const heights = coordinates
+      .filter((_, i) => i % step === 0 || i === coordinates.length - 1)
+      .map(([, , height]) => height);
+    const min = Math.min(...heights);
+    const max = Math.max(...heights);
+    if (max - min < 1) return null; // brak wysokości zapisuje się jako zera
 
-    const elevationData = sampledCoords.map((coord, idx) => {
-      const distance = (
-        (idx / (sampledCoords.length - 1)) *
-        totalDistanceKm
-      ).toFixed(1);
-
-      const labelFrequency = Math.ceil(sampledCoords.length / 4);
-      const showLabel =
-        idx === 0 ||
-        idx === sampledCoords.length - 1 ||
-        idx % labelFrequency === 0;
-
-      return {
-        value: coord[2] || 0,
-        label: showLabel ? `${distance} km` : "",
-        labelTextStyle: {
-          color: CHART_CONFIG.colors.text,
-          width: 40,
-          marginLeft: -20,
-          textAlign: "center" as const,
-          fontSize: 10,
-        },
-      };
-    });
+    const last = heights.length - 1;
+    const labelled = [0, 1, 2, 3].map((part) => Math.round((part * last) / 3));
+    const offset = Math.max(0, Math.floor((min - (max - min) * 0.1) / 10) * 10);
 
     return {
-      elevationData,
-      yAxisOffset,
-      maxValue,
-      spacing,
-      totalDistanceKm,
-      hasData: true,
+      offset,
+      // Biblioteka liczy maksimum od przesunięcia, nie od zera.
+      range: Math.ceil((max + (max - min) * 0.1 - offset) / 10) * 10,
+      last,
+      data: heights.map((value, i) => ({
+        value,
+        label: labelled.includes(i)
+          ? `${((i / last) * Number(trail.length_km)).toFixed(1)} km`
+          : "",
+      })),
     };
-  }, [trail, chartWidth]);
-};
+  }, [trail]);
 
-const Charts = ({ trail }: ElevationDataProps) => {
-  const screenWidth = Dimensions.get("window").width;
-
-  const chartWidth = screenWidth - 48;
-
-  const {
-    elevationData,
-    yAxisOffset,
-    maxValue,
-    spacing,
-    totalDistanceKm,
-    hasData,
-  } = useChartData(trail, chartWidth);
-
-  if (!hasData) {
-    return (
-      <View className="w-full h-64 items-center justify-center">
-        <Text className="text-white/70">Brak danych o wysokości</Text>
-      </View>
-    );
+  if (!profile) {
+    return <EmptyState icon={ChartArea} title="Brak danych o wysokości" />;
   }
 
+  const textStyle = { color: colors["muted-foreground"], fontSize: 11 };
+  const margin = LABEL_WIDTH / 2;
+
   return (
-    <View className="w-full items-center">
-      <Text className="text-white text-lg mb-4 font-semibold">
-        Profil wysokościowy
-      </Text>
-      <View
-        style={{
-          overflow: "hidden",
-          marginRight: 15,
-          marginVertical: -10,
-          marginLeft: 20,
-        }}
-      >
+    <Card className="gap-4 p-4">
+      <Heading>Profil wysokości</Heading>
+      <View className="overflow-hidden">
         <LineChart
-          data={elevationData}
-          yAxisOffset={yAxisOffset}
-          maxValue={maxValue}
-          height={CHART_CONFIG.layout.height}
-          width={chartWidth}
-          spacing={spacing}
-          initialSpacing={10}
+          data={profile.data}
+          yAxisOffset={profile.offset}
+          maxValue={profile.range}
+          noOfSections={4}
+          height={180}
+          width={width}
+          initialSpacing={margin}
+          endSpacing={margin}
+          spacing={(width - 2 * margin) / profile.last}
+          disableScroll
           areaChart
-          curved
           thickness={2}
-          color={CHART_CONFIG.colors.primary}
-          startFillColor={CHART_CONFIG.colors.gradientStart}
-          endFillColor={CHART_CONFIG.colors.gradientEnd}
-          startOpacity={0.4}
-          endOpacity={0.1}
-          hideDataPoints={true}
-          xAxisColor={CHART_CONFIG.colors.axis}
-          yAxisColor={CHART_CONFIG.colors.axis}
-          rulesColor={CHART_CONFIG.colors.axis}
+          color={colors.primary}
+          startFillColor={colors.primary}
+          endFillColor={colors.primary}
+          startOpacity={0.25}
+          endOpacity={0.05}
+          hideDataPoints
+          xAxisColor={colors.border}
+          yAxisColor={colors.border}
+          rulesColor={colors.border}
           rulesType="solid"
-          yAxisTextStyle={{
-            color: CHART_CONFIG.colors.textMuted,
-            fontSize: 10,
+          yAxisLabelWidth={Y_LABELS}
+          yAxisLabelSuffix=" m"
+          yAxisTextStyle={textStyle}
+          xAxisLabelTextStyle={{
+            ...textStyle,
+            width: LABEL_WIDTH,
+            marginLeft: -margin,
+            textAlign: "center",
           }}
-          noOfSections={5}
-          xAxisIndicesWidth={2}
         />
       </View>
-
-      <Text className="text-white/50 text-xs mt-6 text-center">
-        Dystans całkowity: {totalDistanceKm.toFixed(2)} km
-      </Text>
-    </View>
+    </Card>
   );
 };
 

@@ -93,40 +93,103 @@ export interface ExtendedTrail extends Trails {
 }
 
 // ===================== COMMUNITY TRAILS & COMMENTS =====================
-export interface CommunityTrails {
+/** Wątek społeczności: treść, trasa albo jedno i drugie. */
+export interface Thread {
   shared_id: number;
-  user_id: number;
-  trail_id: number;
-  description: string;
+  shared_description: string | null;
   created_at: string;
-}
-
-interface ExtendedCommunityTrails extends CommunityTrails {
+  trail_id: number | null;
+  trail_name: string | null;
+  user_id: number;
   user_name: string;
-  user_profile_image?: string;
-  trail_name: string;
-  shared_description: string;
-}
-
-export interface TrailLike {
-  id: number;
-  user_id: number;
-  shared_trail_id: number;
-  created_at: string;
+  user_profile_image?: string | null;
+  like_count: number;
+  comment_count: number;
+  liked_by_user: boolean;
 }
 
 export interface CommentShared {
-  id?: number;
+  id: number;
   shared_trail_id: number;
   user_id: number;
   content: string;
-  parent_id?: number;
-  created_at?: string;
-  user?: {
+  /** Główny komentarz, pod którym jest ta odpowiedź. */
+  parent_id: number | null;
+  created_at: string;
+  user: {
     id: number;
     name: string;
-    profile_image?: string;
+    profile_image?: string | null;
   };
+  like_count: number;
+  liked_by_user: boolean;
+}
+
+/** Co ktoś zrobił w wątku albo z komentarzem użytkownika. */
+export interface Notification {
+  type: "comment" | "reply" | "thread_like" | "comment_like";
+  thread_id: number;
+  comment_id: number | null;
+  /** Początek komentarza albo nazwa wątku. */
+  text: string;
+  created_at: string;
+  unread: boolean;
+  user: {
+    id: number;
+    name: string;
+    profile_image?: string | null;
+  };
+}
+
+export interface Notifications {
+  data: Notification[];
+  unread: number;
+}
+
+// ===================== GROUPS =====================
+export interface GroupListItem {
+  id: number;
+  name: string;
+  owner_id: number;
+  member_count: number;
+  unread: number;
+}
+
+export interface GroupMember {
+  id: number;
+  name: string;
+  profile_image?: string | null;
+}
+
+export interface GroupMessage {
+  id: number;
+  content: string;
+  created_at: string;
+  user: GroupMember;
+}
+
+export interface GroupTask {
+  id: number;
+  content: string;
+  done: boolean;
+}
+
+export interface Group {
+  id: number;
+  name: string;
+  code: string;
+  owner_id: number;
+  route_points: RoutePoint[];
+  route_type: RouteType;
+  /** Odsyłana przy zapisie, żeby nie nadpisać cudzej zmiany. */
+  route_version: number;
+  route_updated_at: string | null;
+  route_updated_by: string | null;
+  members: GroupMember[];
+  /** Najnowsze wiadomości, od najstarszej. */
+  messages: GroupMessage[];
+  message_count: number;
+  tasks: GroupTask[];
 }
 
 // ===================== PEAKS =====================
@@ -225,41 +288,52 @@ export interface Statistics {
   allUserTrailsShared: number;
 }
 
+// ===================== ACTIVITIES =====================
+/** Nagranie GPS. Liczby są puste, dopóki nagranie się nie zakończy. */
+export interface Activity {
+  id: number;
+  name: string | null;
+  created_at: string;
+  finished_at: string | null;
+  distance_m: number | null;
+  duration_ms: string | null;
+  elevation_gain: number | null;
+  elevation_loss: number | null;
+}
+
+export interface ActivityDetails extends Activity {
+  points: { lat: number; lon: number; altitude: number | null }[];
+}
+
 // ===================== ROUTES =====================
+export type RouteType = Trails["route_type"];
+
+/** Punkt planowanej trasy: [szerokość, długość]. */
 export interface RoutePoint {
   coordinates: [number, number];
   name?: string;
   type?: "peak" | "shelter" | "custom";
-  id?: number;
 }
 
-export interface RouteInfo {
-  name: string;
-  type: "one-way" | "loop" | "back-and-forth";
-  points: RoutePoint[];
-  description?: string;
-}
-
+/** Trasa wyznaczona przez serwer: [długość, szerokość, wysokość]. */
 export interface RouteTrail {
-  type: string;
+  type: "FeatureCollection";
   features: {
-    type: string;
-    geometry: {
-      type: string;
-      coordinates: [number, number, number][] | number[][][];
-    };
-    properties: {
-      id?: string;
-      distance: number;
-      nodes?: number;
-      summary?: {
-        distance: number;
-        duration: number;
-      };
-      segments?: unknown[];
-      elevation?: number[];
-    };
+    type: "Feature";
+    geometry: { type: "LineString"; coordinates: number[][] };
+    properties: { distance: number };
   }[];
+}
+
+/** Szczyt lub schronisko na mapie. */
+export interface Place {
+  kind: "peak" | "shelter";
+  id: number;
+  name: string;
+  elevation: number | null;
+  region: string | null;
+  latitude: number;
+  longitude: number;
 }
 
 // ===================== WEATHER =====================
@@ -331,7 +405,5 @@ export interface Err extends Error {
     };
   };
 }
-
-export type RouteType = "one-way" | "loop" | "back-and-forth";
 
 export type Region = "Tatry" | "Beskid Sądecki";

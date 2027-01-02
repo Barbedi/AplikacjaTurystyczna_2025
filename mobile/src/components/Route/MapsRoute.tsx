@@ -8,14 +8,14 @@ import {
   ShapeSource,
   CircleLayer,
   LineLayer,
-} from "@maplibre/maplibre-react-native";
+} from "@/src/components/map/maplibre";
+import { mapTiles } from "@/src/config/map";
 import { TrailPoint, Trails } from "../../types";
 
-const MAPTILER_KEY = "DdJo20VMMy7tFRXLTfO6";
 const DEFAULT_CENTER: [number, number] = [19.95, 49.29];
 
 interface MapInfoProps {
-  trail?: Trails;
+  trail?: Pick<Trails, "geometry">;
   peakCoordinate?: [number, number];
   trailPoints?: TrailPoint[];
 }
@@ -83,9 +83,7 @@ const MapsRoute = ({ trail, peakCoordinate, trailPoints }: MapInfoProps) => {
         <RasterSource
           id="base"
           tileSize={512}
-          tileUrlTemplates={[
-            `https://api.maptiler.com/maps/outdoor-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`,
-          ]}
+          tileUrlTemplates={mapTiles}
         >
           <RasterLayer id="baseLayer" sourceID="base" />
         </RasterSource>

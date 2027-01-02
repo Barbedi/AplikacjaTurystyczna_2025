@@ -12,6 +12,11 @@ class TrailsService {
     });
   };
 
+  /** Bez podziału na strony, np. do wyszukiwarki. */
+  getAllPublicTrails = () => {
+    return api.get<TrailsResponse>("/trails", { params: { limit: 200 } });
+  };
+
   getRandomTrails = (limit: number = 3) => {
     return api.get<Trails[]>(`/trails/random?limit=${limit}`, {
       withCredentials: true,
@@ -21,9 +26,10 @@ class TrailsService {
     return api.get<Trails>(`/trails/${id}`, { withCredentials: true });
   };
 
-  getTrailsByUser = (userId: string, page: number = 1) => {
-    return api.get<TrailsResponse>(`/trails/user/${userId}?page=${page}`, {
-      withCredentials: true,
+  /** Bez limitu backend oddaje tylko 7 tras. */
+  getTrailsByUser = (userId: string) => {
+    return api.get<TrailsResponse>(`/trails/user/${userId}`, {
+      params: { limit: 200 },
     });
   };
 

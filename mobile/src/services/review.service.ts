@@ -5,8 +5,9 @@ class ReviewService {
   getAllReviews() {
     return api.get("/reviews");
   }
+  /** Bez limitu backend oddaje tylko 6 opinii. */
   getReviewByUserId(userId: number) {
-    return api.get(`/reviews/${userId}`);
+    return api.get(`/reviews/${userId}`, { params: { limit: 200 } });
   }
   getReviewForTrail(trailId: number) {
     return api.get(`/reviews/trail/${trailId}`);

@@ -15,9 +15,11 @@ router.post("/", verifyUser, async (req, res, next) => {
   try {
     const { trailId, description } = parseBody(shareTrailSchema, req.body);
     // Cudzą trasę można udostępnić tylko wtedy, gdy jest publiczna.
-    const trail = await assertCanViewTrail(trailId, currentUser(req));
-    if (!trail.is_public) {
-      assertOwnerOrAdmin(currentUser(req), trail.created_by);
+    if (trailId) {
+      const trail = await assertCanViewTrail(trailId, currentUser(req));
+      if (!trail.is_public) {
+        assertOwnerOrAdmin(currentUser(req), trail.created_by);
+      }
     }
     const newTrail = await communityTrailsService.createCommunityTrail(
       userId,
@@ -30,9 +32,11 @@ router.post("/", verifyUser, async (req, res, next) => {
   }
 });
 
-router.get("/", verifyUser, async (_, res, next) => {
+router.get("/", verifyUser, async (req, res, next) => {
   try {
-    const trails = await communityTrailsService.getCommunityTrails();
+    const trails = await communityTrailsService.getCommunityTrails(
+      currentUser(req).id,
+    );
     res.status(200).json(trails);
   } catch (error) {
     next(error);
@@ -41,8 +45,10 @@ router.get("/", verifyUser, async (_, res, next) => {
 router.get("/:sharedId", verifyUser, async (req, res, next) => {
   const sharedId = parseInt(req.params["sharedId"] || "0", 10);
   try {
-    const trail =
-      await communityTrailsService.getCommunityTrailsBySharedId(sharedId);
+    const trail = await communityTrailsService.getCommunityTrailsBySharedId(
+      sharedId,
+      currentUser(req).id,
+    );
     res.status(200).json(trail);
   } catch (error) {
     next(error);

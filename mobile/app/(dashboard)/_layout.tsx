@@ -1,238 +1,112 @@
-import { MaterialTopTabs } from "@/src/components/MaterialTopTabs";
-import { Ionicons } from "@expo/vector-icons";
+import { Fragment } from "react";
+import { Pressable, View } from "react-native";
+import { Tabs, useRouter } from "expo-router";
 import {
-  View,
-  Animated,
-  TouchableOpacity,
-  StyleSheet,
-  Text,
-} from "react-native";
-import { useEffect, useRef, ComponentProps } from "react";
-import { MaterialTopTabBarProps } from "@react-navigation/material-top-tabs";
-import { BlurView } from "expo-blur";
+  Circle,
+  Ellipsis,
+  House,
+  LucideIcon,
+  Mountain,
+  Route,
+} from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Text } from "@/src/components/ui/Text";
+import { useTheme } from "@/src/theme";
+import { cn } from "@/src/utils/cn";
 
-type IoniconsName = ComponentProps<typeof Ionicons>["name"];
-
-interface AnimatedTabBarIconProps {
-  focused: boolean;
-  name: IoniconsName;
-  outlineName: IoniconsName;
-}
-
-interface TabConfig {
-  name: string;
-  title: string;
-  icon: IoniconsName;
-  outlineIcon: IoniconsName;
-}
-
-const tabsConfig: TabConfig[] = [
-  { name: "home", title: "Home", icon: "home", outlineIcon: "home-outline" },
-  { name: "menu", title: "Menu", icon: "list", outlineIcon: "list-outline" },
-  {
-    name: "profile",
-    title: "Profil",
-    icon: "person",
-    outlineIcon: "person-outline",
-  },
+const tabs: { name: string; title: string; icon: LucideIcon }[] = [
+  { name: "home", title: "Panel", icon: House },
+  { name: "trails", title: "Trasy", icon: Route },
+  { name: "summits", title: "Szczyty", icon: Mountain },
+  { name: "more", title: "Więcej", icon: Ellipsis },
 ];
-function ActiveTabBubble({
-  icon,
-  title,
-}: {
-  icon: IoniconsName;
-  title: string;
-}) {
-  return (
-    <View style={styles.activeBubble}>
-      <Ionicons name={icon} size={18} color="#ffffff" />
-      <Text style={styles.activeBubbleText}>{title}</Text>
-    </View>
-  );
-}
 
-function AnimatedTabBarIcon({
-  focused,
-  name,
-  outlineName,
-}: AnimatedTabBarIconProps) {
-  const scaleAnim = useRef(new Animated.Value(focused ? 1 : 0.9)).current;
-  const fadeAnim = useRef(new Animated.Value(focused ? 1 : 0.6)).current;
-  const pressAnim = useRef(new Animated.Value(1)).current;
+type TabBarProps = Parameters<
+  NonNullable<React.ComponentProps<typeof Tabs>["tabBar"]>
+>[0];
 
-  useEffect(() => {
-    Animated.parallel([
-      Animated.spring(scaleAnim, {
-        toValue: focused ? 1 : 0.9,
-        useNativeDriver: true,
-        tension: 80,
-        friction: 7,
-      }),
-      Animated.timing(fadeAnim, {
-        toValue: focused ? 1 : 0.6,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [focused]);
-
-  const handlePressIn = () => {
-    Animated.spring(pressAnim, {
-      toValue: 0.85,
-      useNativeDriver: true,
-      speed: 20,
-      bounciness: 2,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    Animated.spring(pressAnim, {
-      toValue: 1,
-      useNativeDriver: true,
-      speed: 20,
-      bounciness: 6,
-    }).start();
-  };
+const TabBar = ({ state, navigateToTab }: TabBarProps) => {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const current = state.routes[state.index].name;
 
   return (
-    <Animated.View
-      style={{
-        width: 45,
-        height: 45,
-        borderRadius: 25,
-        justifyContent: "center",
-        alignItems: "center",
-        transform: [{ scale: scaleAnim }, { scale: pressAnim }],
-        opacity: fadeAnim,
-        overflow: "hidden",
-      }}
-      onTouchStart={handlePressIn}
-      onTouchEnd={handlePressOut}
+    <View
+      accessibilityRole="tablist"
+      className="flex-row items-center border-t border-border bg-card px-1 pt-2"
+      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
     >
-      {focused && (
-        <BlurView intensity={15} tint="light" style={StyleSheet.absoluteFill} />
-      )}
-      {focused && (
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: "rgba(255,255,255,0.2)" },
-          ]}
-        />
-      )}
-      <Ionicons name={focused ? name : outlineName} size={24} color="#ffffff" />
-    </Animated.View>
-  );
-}
-function CustomTabBar({
-  state,
-  descriptors,
-  navigation,
-}: MaterialTopTabBarProps) {
-  return (
-    <View style={styles.tabBarContainer}>
-      {state.routes.map((route, index) => {
-        const { options } = descriptors[route.key];
-        const isFocused = state.index === index;
-
-        const tabConfig = tabsConfig.find((t) => t.name === route.name);
-        if (!tabConfig) return null;
-
-        const onPress = () => {
-          const event = navigation.emit({
-            type: "tabPress",
-            target: route.key,
-            canPreventDefault: true,
-          });
-
-          if (!isFocused && !event.defaultPrevented) {
-            navigation.navigate(route.name, route.params);
-          }
-        };
-
+      {tabs.map(({ name, title, icon: Icon }, index) => {
+        const active = name === current;
         return (
-          <TouchableOpacity
-            key={route.key}
-            onPress={onPress}
-            style={styles.tabItem}
-            activeOpacity={1}
-          >
-            {isFocused ? (
-              <ActiveTabBubble icon={tabConfig.icon} title={tabConfig.title} />
-            ) : (
-              <AnimatedTabBarIcon
-                focused={isFocused}
-                name={tabConfig.icon}
-                outlineName={tabConfig.outlineIcon}
-              />
+          <Fragment key={name}>
+            {/* Nagrywanie to czynność, nie zakładka, więc otwiera osobny ekran. */}
+            {index === 2 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Nagraj trasę"
+                onPress={() => router.push("/(screen)/record")}
+                className="flex-1 items-center gap-1 active:opacity-80"
+              >
+                <View className="-mt-7 size-14 items-center justify-center rounded-full bg-primary">
+                  <Circle
+                    size={22}
+                    color={colors["primary-foreground"]}
+                    fill={colors["primary-foreground"]}
+                  />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                  className="font-sans-semibold text-xs text-primary"
+                >
+                  Nagraj
+                </Text>
+              </Pressable>
             )}
-          </TouchableOpacity>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                const route = state.routes.find((r) => r.name === name);
+                if (route) navigateToTab(route.key);
+              }}
+              className="min-h-12 flex-1 items-center justify-center gap-1 active:opacity-70"
+            >
+              <Icon
+                size={22}
+                color={active ? colors.primary : colors["muted-foreground"]}
+              />
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+                className={cn(
+                  "text-xs",
+                  active
+                    ? "font-sans-semibold text-primary"
+                    : "text-muted-foreground",
+                )}
+              >
+                {title}
+              </Text>
+            </Pressable>
+          </Fragment>
         );
       })}
     </View>
   );
-}
+};
+
 export default function DashboardLayout() {
   return (
-    <View style={{ flex: 1, position: "relative" }}>
-      <MaterialTopTabs
-        tabBarPosition="bottom"
-        tabBar={(props) => <CustomTabBar {...props} />}
-        screenOptions={{
-          swipeEnabled: true,
-          animationEnabled: true,
-        }}
-      >
-        {tabsConfig.map((tab) => (
-          <MaterialTopTabs.Screen
-            key={tab.name}
-            name={tab.name}
-            options={{ title: tab.title }}
-          />
-        ))}
-      </MaterialTopTabs>
-    </View>
+    <Tabs
+      tabBar={(props) => <TabBar {...props} />}
+      screenOptions={{ headerShown: false }}
+    >
+      {tabs.map(({ name, title }) => (
+        <Tabs.Screen key={name} name={name} options={{ title }} />
+      ))}
+    </Tabs>
   );
 }
-const styles = StyleSheet.create({
-  tabBarContainer: {
-    position: "absolute",
-    backgroundColor: "#1a2b5c",
-    width: "80%",
-    alignSelf: "center",
-    bottom: 20,
-    elevation: 20,
-    zIndex: 100,
-    height: 55,
-    borderRadius: 35,
-    shadowColor: "#000",
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-  },
-
-  tabItem: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  activeBubble: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#ffffff30",
-    gap: 6,
-  },
-
-  activeBubbleText: {
-    color: "#ffffff",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-});
